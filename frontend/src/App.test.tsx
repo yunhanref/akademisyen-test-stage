@@ -26,6 +26,8 @@ const detail: DocumentDetail = {
   warnings: ["Dipnotlar metne dahil edilmedi."],
   external_ai_consent: false,
   text_view: "original",
+  profile_id: null,
+  required_sections: [],
   audit: emptyAudit,
   sections: [
     {
@@ -485,4 +487,294 @@ test("sekmeler ok tuşuyla gezilir", async () => {
   expect(second.getAttribute("aria-selected")).toBe("true");
   expect(document.activeElement).toBe(second);
   expect(screen.getByRole("heading", { name: "1 kaynak" })).toBeTruthy();
+});
+
+// --- Kurum kuralları ---------------------------------------------------------
+
+const profile = { id: 5, name: "Örnek Enstitü", description: "", rule_count: 1, active_count: 1 };
+const preset = { key: "hazir-a", name: "Hazır Kurum", description: "Kılavuzdan.", rule_count: 11 };
+const lengthRule = {
+  id: 9,
+  name: "Özet: en fazla 400 kelime",
+  description: "Özet: en fazla 400 kelime",
+  rule_type: "word_count",
+  params: { max: 400 },
+  scope: "abstract",
+  severity: "medium",
+  source_clause: "s. 9",
+  is_active: true,
+};
+const result = {
+  rule_id: 9,
+  rule_type: "text_pattern",
+  name: "",
+  severity: "medium",
+  source_clause: "s. 9",
+  description: "Belge: “metin” geçmemeli",
+  topic: "Belge: “metin” ifadesi",
+  status: "failed",
+  message: "Belge: “metin” 2 yerde geçiyor.",
+  details: [],
+  places: [
+    { start: 14, end: 19 },
+    { start: 38, end: 43 },
+  ],
+};
+const report = (id: number, results: object[]) => {
+  const count = (status: string) =>
+    results.filter((item) => (item as typeof result).status === status).length;
+  return {
+    profile_id: id,
+    profile_name: id === 5 ? "Örnek Enstitü" : "İkinci Kurum",
+    passed: count("passed"),
+    failed: count("failed"),
+    not_checked: count("not_checked"),
+    results,
+  };
+};
+const margins = {
+  ...result,
+  rule_id: 10,
+  description: "Kenar boşlukları: sol 4 cm",
+  topic: "Kenar boşlukları",
+  status: "not_checked",
+  message: "PDF'te ölçülemedi.",
+  places: [],
+};
+
+/** Kurumu seçilebilen, tek belgeli sunucu */
+function ruleServer(extra: Handler = () => undefined) {
+  let chosen: number | null = null;
+  return server((url, init) => {
+    const custom = extra(url, init);
+    if (custom) return custom;
+    if (url === "/api/profile-presets") return Response.json([preset]);
+    if (url === "/api/profiles") {
+      return init.method === "POST"
+        ? Response.json({ ...profile, id: 6, name: preset.name, rules: [] }, { status: 201 })
+        : Response.json([profile, { ...profile, id: 7, name: "İkinci Kurum" }]);
+    }
+    if (url === "/api/profiles/5") return Response.json({ ...profile, rules: [lengthRule] });
+    if (url.includes("/rule-report?profile_id=7")) {
+      return Response.json(report(7, [{ ...result, status: "passed", message: "Geçmiyor." }]));
+    }
+    if (url.includes("/rule-report")) {
+      return Response.json(report(Number(url.split("=")[1]), [result, margins]));
+    }
+    if (url.endsWith("/profile")) chosen = JSON.parse(String(init.body)).profile_id;
+    if (url === "/api/documents") return undefined;
+    return Response.json({
+      ...detail,
+      profile_id: chosen,
+      required_sections: chosen
+        ? [
+            { section: "abstract", start: 0 },
+            { section: "Özgeçmiş", start: null },
+          ]
+        : [],
+      audit: chosen
+        ? { ...emptyAudit, findings: [{ ...finding, id: 90, code: "rule_text_pattern" }] }
+        : emptyAudit,
+    });
+  });
+}
+const finding = {
+  severity: "medium",
+  method: "deterministic",
+  message: "Kural",
+  suggestion: null,
+  evidence: {},
+  start: 14,
+  end: 19,
+} as const;
+
+test("kurum seçilince uymayan kuralı metinde sırayla gösterir", async () => {
+  window.location.hash = "#/belge/1/kurum";
+  ruleServer();
+  render(<App />);
+  await screen.findByRole("option", { name: "Örnek Enstitü" });
+  fireEvent.change(screen.getByLabelText(/hangi kuruma göre/), { target: { value: "5" } });
+
+  expect(await screen.findByText("1 uymuyor")).toBeTruthy();
+  expect(screen.getByText("PDF'te ölçülemedi.")).toBeTruthy();
+  // Kural sonucu "Bulgular" sayısına ve işaretlerine karışmaz.
+  expect(screen.getByRole("tab", { name: "Bulgular" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: /^Kurum ?1$/ })).toBeTruthy();
+
+  // Kurallara uymayan yerler düğmeye basmadan işaretlidir.
+  const marks = () =>
+    [...document.querySelectorAll("mark")].map((item) => [item.textContent, item.className]);
+  expect(marks()).toEqual([
+    ["metin", ""],
+    ["metin", ""],
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: /^Metinde göster/ }));
+  expect(marks()).toEqual([
+    ["metin", "selected"],
+    ["metin", ""],
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: /^Sonraki yer/ }));
+  expect(marks().map(([, name]) => name)).toEqual(["", "selected"]);
+
+  await openTab("Belge");
+  expect(document.querySelector("mark")).toBeNull();
+  expect(screen.getByText("Özgeçmiş")).toBeTruthy();
+  expect(screen.queryByText("Yöntem", { selector: "li *" })).toBeNull();
+});
+
+test("hazır kurum seçilince önce eklenir", async () => {
+  window.location.hash = "#/belge/1/kurum";
+  const mock = ruleServer();
+  render(<App />);
+  await screen.findByRole("option", { name: "Hazır Kurum" });
+  fireEvent.change(screen.getByLabelText(/hangi kuruma göre/), {
+    target: { value: "hazir:hazir-a" },
+  });
+  expect(await screen.findByText("1 uymuyor")).toBeTruthy();
+  const sent = mock.mock.calls.flatMap(([url, init]) => (init?.body ? [[url, init.body]] : []));
+  expect(sent).toEqual([
+    ["/api/profiles", '{"preset":"hazir-a"}'],
+    ["/api/documents/1/profile", '{"profile_id":6}'],
+  ]);
+});
+
+test("iki kurumu aynı konudaki kurallarla karşılaştırır", async () => {
+  window.location.hash = "#/belge/1/karsilastir";
+  const mock = ruleServer();
+  render(<App />);
+  await screen.findAllByRole("option", { name: "İkinci Kurum" });
+  fireEvent.change(screen.getByLabelText("Birinci kurum"), { target: { value: "5" } });
+  fireEvent.change(screen.getByLabelText("İkinci kurum"), { target: { value: "7" } });
+  const row = await screen.findByRole("row", { name: /ifadesi/ });
+  expect(row.textContent).toMatch(/uymuyor.*uyuyor/);
+  expect(screen.getByRole("row", { name: /^Kenar boşlukları/ }).textContent).toMatch(
+    /denetlenemedi.*Bu konuda kural yok/,
+  );
+  expect(mock.mock.calls.every(([, init]) => init?.method !== "PUT")).toBe(true);
+});
+
+test("kuralı kaydetmeden dener, sonra değerleriyle kaydeder", async () => {
+  window.location.hash = "#/kurumlar/5/belge/1";
+  const mock = ruleServer((url, init) => {
+    if (url.endsWith("/rule-test")) {
+      return Response.json({ ...result, status: "passed", message: "Özet: 30 kelime." });
+    }
+    return init.method === "PUT"
+      ? Response.json({ ...profile, rules: [{ ...lengthRule, params: { max: 250 } }] })
+      : undefined;
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /^Düzenle: Özet/ }));
+  const max = screen.getByLabelText("En fazla") as HTMLInputElement;
+  expect(max.value).toBe("400");
+  fireEvent.change(max, { target: { value: "çok" } });
+  click("Kaydet");
+  expect((await screen.findByRole("alert")).textContent).toContain("“En fazla” için bir sayı");
+
+  fireEvent.change(max, { target: { value: "250" } });
+  click("Belgede dene");
+  expect(await screen.findByText("Özet: 30 kelime.")).toBeTruthy();
+  expect(mock.mock.lastCall?.[0]).toBe("/api/documents/1/rule-test");
+  click("Kaydet");
+  expect(await screen.findByText("Kural kaydedildi.")).toBeTruthy();
+  const [url, init] = mock.mock.lastCall!;
+  expect([url, JSON.parse(String(init?.body))]).toEqual([
+    "/api/profiles/5/rules/9",
+    {
+      // Kendiliğinden konan ad yenilensin diye gönderilmez.
+      name: "",
+      rule_type: "word_count",
+      params: { max: 250 },
+      scope: "abstract",
+      severity: "medium",
+      source_clause: "s. 9",
+      is_active: true,
+    },
+  ]);
+});
+
+test("bölüm sırası kuralını adımlarla kurar", async () => {
+  window.location.hash = "#/kurumlar/5";
+  const mock = ruleServer((_url, init) =>
+    init.method === "POST" ? Response.json({ ...profile, rules: [] }) : undefined,
+  );
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Kural ekle" }));
+  fireEvent.change(screen.getByLabelText("Kural türü"), { target: { value: "section_order" } });
+  fireEvent.change(screen.getByLabelText("Bölüm ekle"), { target: { value: "abstract" } });
+  fireEvent.change(screen.getByLabelText(/Listede yoksa/), { target: { value: "Özgeçmiş" } });
+  click("Ekle");
+  click("Özgeçmiş: yukarı taşı");
+  click("Kaydet");
+  expect(await screen.findByText("Kural eklendi.")).toBeTruthy();
+  expect(JSON.parse(String(mock.mock.lastCall?.[1]?.body))).toMatchObject({
+    params: { sections: ["Özgeçmiş", "abstract"] },
+    scope: null,
+  });
+});
+
+test("silinen kural geri alınabilir", async () => {
+  window.location.hash = "#/kurumlar/5";
+  const mock = ruleServer((_url, init) =>
+    init.method === "DELETE" || init.method === "POST"
+      ? Response.json({ ...profile, rules: init.method === "POST" ? [lengthRule] : [] })
+      : undefined,
+  );
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /^Sil: Özet/ }));
+  expect(await screen.findByText(/silindi/)).toBeTruthy();
+  click("Geri al");
+  expect(await screen.findByText("Değişiklik geri alındı.")).toBeTruthy();
+  expect(JSON.parse(String(mock.mock.lastCall?.[1]?.body))).toMatchObject({ params: { max: 400 } });
+});
+
+test("belge adındaki kural ihlalini de işaretler", async () => {
+  window.location.hash = "#/belge/1/kurum";
+  const titled = { ...detail, profile_id: 5, title: "Yöntem", title_range: { start: 21, end: 27 } };
+  ruleServer((url) => {
+    if (url === "/api/documents/1") return Response.json(titled);
+    if (!url.includes("/rule-report")) return undefined;
+    return Response.json(report(5, [{ ...result, places: [{ start: 21, end: 24 }] }]));
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /^Metinde göster/ }));
+  expect(document.querySelector("h1 mark")?.textContent).toBe("Yön");
+});
+
+test("işaretler açık sekmeyi izler, paragraf biçimi yalnızca seçilince işaretlenir", async () => {
+  window.location.hash = "#/belge/1";
+  const citation = { ...finding, id: 1, code: "citation_unmatched", start: 33, end: 37 };
+  const wide = {
+    ...result,
+    rule_id: 11,
+    rule_type: "paragraph_format",
+    message: "Biçim farklı.",
+    places: [{ start: 28, end: 44 }],
+  };
+  ruleServer((url) => {
+    if (url === "/api/documents/1") {
+      const audit = { ...emptyAudit, findings: [citation] };
+      return Response.json({ ...detail, profile_id: 5, audit });
+    }
+    return url.includes("/rule-report") ? Response.json(report(5, [result, wide])) : undefined;
+  });
+  render(<App />);
+  const marks = () => [...document.querySelectorAll("mark")].map((item) => item.textContent);
+  await screen.findByRole("tab", { name: /^Bulgular/ });
+  expect(marks()).toEqual(["uzun"]);
+  for (const name of ["Kaynaklar", "Stil", "Belge"]) {
+    await openTab(name);
+    expect(marks()).toEqual([]);
+  }
+
+  await openTab("Kurum");
+  await waitFor(() => expect(marks()).toEqual(["metin", "metin"]));
+  // İşarete basınca listedeki kural seçilir.
+  fireEvent.click(document.querySelectorAll("mark")[1]!);
+  expect(document.querySelector("li.active")?.textContent).toContain("2 / 2");
+  click("Metinde göster: Biçim farklı.");
+  expect(marks()).toEqual(["metin", "Daha uzun metin."]);
+
+  await openTab("Bulgular");
+  expect(marks()).toEqual(["uzun"]);
 });

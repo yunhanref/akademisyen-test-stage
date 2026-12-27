@@ -25,6 +25,25 @@ class SectionRole(StrEnum):
     APPENDIX = "appendix"
 
 
+# Kullanıcıya gösterilen adlar
+ROLE_LABELS: dict[str, str] = {
+    SectionRole.FRONT_MATTER: "Başlık ve kapak",
+    SectionRole.ABSTRACT: "Özet",
+    SectionRole.ABSTRACT_EN: "İngilizce özet",
+    SectionRole.KEYWORDS: "Anahtar kelimeler",
+    SectionRole.KEYWORDS_EN: "İngilizce anahtar kelimeler",
+    SectionRole.TOC: "İçindekiler",
+    SectionRole.INTRODUCTION: "Giriş",
+    SectionRole.LITERATURE: "Literatür",
+    SectionRole.METHOD: "Yöntem",
+    SectionRole.RESULTS: "Bulgular",
+    SectionRole.DISCUSSION: "Tartışma",
+    SectionRole.CONCLUSION: "Sonuç",
+    SectionRole.ACKNOWLEDGEMENTS: "Teşekkür / Ön söz",
+    SectionRole.REFERENCES: "Kaynakça",
+    SectionRole.APPENDIX: "Ekler",
+}
+
 # Doğru yazılışlar. Karşılaştırma fold() ile yapılır, büyük harf ve Türkçe karakter fark etmez.
 _NAMES: dict[SectionRole, set[str]] = {
     SectionRole.ABSTRACT: {"Özet", "Öz", "Türkçe özet"},
@@ -203,6 +222,17 @@ def find_role(heading: str) -> SectionRole | None:
     if _APPENDIX.match(heading) and not heading.rstrip().endswith("."):
         return SectionRole.APPENDIX
     return None
+
+
+def mentions_role(heading: str, role: str) -> bool:
+    """ "Tartışma ve Sonuç" hem tartışma hem sonuç bölümü sayılır."""
+    name = f" {fold(heading)} "
+    # "Öz" ve "Ek" gibi kısa adlar "Öz geçmiş" içinde de geçer.
+    return any(len(known) > 3 and f" {known} " in name for known in _names_of(role))
+
+
+def _names_of(role: str) -> list[str]:
+    return [name for name, owner in _ROLE_BY_NAME.items() if owner == role]
 
 
 def split_run_in(text: str) -> tuple[str, int] | None:

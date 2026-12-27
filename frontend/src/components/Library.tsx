@@ -41,7 +41,7 @@ export function Library({
 
   return (
     <div className="layout">
-      <Sidebar appName={status.app_name} current />
+      <Sidebar appName={status.app_name} current="documents" />
       <main className="page">
         <h1>Belgeler</h1>
         <div

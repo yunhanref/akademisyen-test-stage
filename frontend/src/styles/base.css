@@ -26,6 +26,7 @@ h1 {
 }
 
 button,
+input,
 select {
   font: inherit;
   color: inherit;
@@ -358,7 +359,10 @@ textarea {
 }
 
 .evidence select,
-.evidence textarea {
+.evidence textarea,
+.form select,
+.form textarea,
+.form input[type="text"] {
   width: 100%;
   min-height: var(--control-height);
   margin: 4px 0 var(--space-2);
@@ -415,6 +419,11 @@ textarea {
     align-items: center;
     height: auto;
     padding: 0.75rem var(--space-2);
+  }
+
+  .sidebar nav {
+    display: flex;
+    margin-left: auto;
   }
 }
 
@@ -732,4 +741,357 @@ ul.card > li + li {
   overflow-wrap: anywhere;
   text-align: left;
   vertical-align: top;
+}
+
+/* --- Kurum kuralları ----------------------------------------------------------- */
+
+.page.wide {
+  max-width: 75rem;
+}
+
+.page > .back {
+  text-decoration: none;
+}
+
+.rule-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 var(--space-1);
+}
+
+.rule-status {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: var(--radius);
+  background: #e9e6f3;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.rule-status.failed {
+  background: #fdeaf1;
+  color: var(--color-danger);
+}
+
+.rule-status.passed {
+  background: #e3f5f0;
+  color: var(--color-ok);
+}
+
+.rule-results > li {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0.8rem var(--space-2);
+}
+
+.rule-results > li.active {
+  background: var(--color-marker-soft);
+}
+
+.rule-results > li > div {
+  flex: 1;
+}
+
+.rule-results p,
+.rule-cell p {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.rule-results svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--color-muted);
+}
+
+.rule-results svg.failed {
+  color: var(--color-danger);
+}
+
+.rule-results svg.passed {
+  color: var(--color-ok);
+}
+
+.rule-details {
+  margin: 0 0 4px;
+  padding-left: 1.1rem;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.place-steps {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+
+.rule-group {
+  margin-top: var(--space-2);
+}
+
+.rule-group summary {
+  min-height: var(--control-height);
+  padding: 0.6rem 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rule-group .card {
+  margin-top: 0;
+}
+
+.institution-actions {
+  margin-top: var(--space-3);
+}
+
+.rule-comparison {
+  margin-top: var(--space-3);
+  table-layout: fixed;
+  font-size: 1rem;
+}
+
+.rule-comparison th:first-child {
+  width: 24%;
+}
+
+.rule-comparison th,
+.rule-comparison td {
+  padding: 0.8rem var(--space-2) 0.8rem 0;
+}
+
+.rule-comparison .rule-counts {
+  margin-top: 6px;
+}
+
+.rule-cell + .rule-cell {
+  margin-top: var(--space-2);
+}
+
+.rule-cell p {
+  margin-top: 4px;
+}
+
+.form label {
+  display: block;
+}
+
+.form h2,
+.form h3,
+.preset h3 {
+  margin-bottom: var(--space-1);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0 var(--space-2);
+  align-items: end;
+}
+
+.wide-field {
+  grid-column: 1 / -1;
+}
+
+.form-row > .wide-field:not(fieldset) {
+  grid-column: span 2;
+}
+
+.form fieldset {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border: 0;
+}
+
+.form legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.form .check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+}
+
+.form .check input {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--color-night);
+}
+
+.with-button {
+  display: flex;
+  gap: var(--space-1);
+  margin: 4px 0 var(--space-2);
+}
+
+.form .with-button input {
+  flex: 1;
+  margin: 0;
+}
+
+.with-button .button {
+  flex: none;
+}
+
+.form textarea {
+  padding-block: 0.5rem;
+}
+
+.trial {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2);
+  align-items: end;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.trial .button {
+  margin-bottom: var(--space-2);
+}
+
+.trial-result {
+  margin-bottom: var(--space-2);
+  padding: 0.75rem var(--space-2);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+}
+
+.trial-result p {
+  margin: 4px 0;
+}
+
+.notice.page-notice {
+  margin-top: var(--space-2);
+}
+
+.preset {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.preset p {
+  margin: 0;
+}
+
+.preset .button {
+  flex: none;
+}
+
+.section-list,
+.rule-list {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.section-list li {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.section-list span {
+  flex: 1;
+}
+
+.section-list button {
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border: 0;
+  background: none;
+}
+
+.section-list button:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+
+.rule-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.rule-row > div {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.rule-row .muted {
+  display: block;
+}
+
+@media (max-width: 47.5rem) {
+  .preset,
+  .trial {
+    display: block;
+  }
+
+  .preset .button {
+    margin-top: var(--space-2);
+  }
+
+  .form-row > .wide-field:not(fieldset) {
+    grid-column: 1 / -1;
+  }
+
+  /* Dar ekranda her kural kendi bloğu olur. */
+  .rule-comparison thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .rule-comparison,
+  .rule-comparison tbody,
+  .rule-comparison tr,
+  .rule-comparison th,
+  .rule-comparison td {
+    display: block;
+    width: auto;
+  }
+
+  .rule-comparison th:first-child {
+    width: auto;
+    padding-bottom: 0;
+    border: 0;
+    font-weight: 700;
+  }
+
+  .rule-comparison td::before {
+    display: block;
+    color: var(--color-muted);
+    font-size: 0.9rem;
+    content: attr(data-label);
+  }
+}
+
+/* Beş sekme dar panele de sığar; sığmazsa yana kayar. */
+.tabs {
+  overflow-x: auto;
+}
+
+@media (max-width: 80rem) {
+  .evidence .tabs {
+    padding: 0 4px;
+    font-size: 0.95rem;
+  }
+
+  .tabs button {
+    gap: 4px;
+    padding-inline: 0.2rem;
+  }
 }

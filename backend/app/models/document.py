@@ -41,6 +41,10 @@ class Document(Base):
     text_view: Mapped[TextView] = mapped_column(
         enum_column(TextView), default=TextView.ORIGINAL, server_default="original"
     )
+    # Belgenin denetlendiği kurum profili
+    profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("institution_profiles.id", ondelete="SET NULL")
+    )
     # Kullanıcı onay vermeden belge metni dış yapay zekâ servisine gönderilmez.
     external_ai_consent: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)

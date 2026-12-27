@@ -1,11 +1,25 @@
-export function Sidebar({ appName, current = false }: { appName: string; current?: boolean }) {
+type Place = "documents" | "institutions";
+
+const LINKS: [Place, string, string][] = [
+  ["documents", "#/", "Belgeler"],
+  ["institutions", "#/kurumlar", "Kurumlar"],
+];
+
+export function Sidebar({ appName, current }: { appName: string; current?: Place }) {
   return (
     <div className="sidebar">
       <strong>{appName}</strong>
       <nav aria-label="Ana gezinme">
-        <a className="nav-link" href="#/" aria-current={current ? "page" : undefined}>
-          Belgeler
-        </a>
+        {LINKS.map(([place, href, name]) => (
+          <a
+            key={place}
+            className="nav-link"
+            href={href}
+            aria-current={place === current ? "page" : undefined}
+          >
+            {name}
+          </a>
+        ))}
       </nav>
     </div>
   );

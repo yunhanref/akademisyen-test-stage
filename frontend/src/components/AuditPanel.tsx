@@ -15,6 +15,9 @@ const STATUS_LABELS: Record<VerificationStatus, string> = {
   unchecked: "Kontrol edilmedi",
 };
 
+/** Kurum kuralları "Kurum" sekmesinde ayrıca gösterilir. */
+export const isRuleFinding = (item: Finding) => item.code.startsWith("rule_");
+
 /** Bulgu numarası yeniden denetimde değişir; seçim bu anahtarla korunur. */
 export const findingKey = (item: Finding) => `${item.code}:${item.start}:${item.message}`;
 

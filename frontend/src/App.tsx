@@ -6,6 +6,8 @@ import {
   type DocumentSummary,
   type SystemStatus,
 } from "./api/client";
+import { Comparison } from "./components/Comparison";
+import { InstitutionEditor, InstitutionList } from "./components/Institutions";
 import { Library } from "./components/Library";
 import { Review } from "./components/Review";
 
@@ -17,14 +19,35 @@ type LoadState =
 // Arayüz sunucudan önce açılabilir; hata göstermeden önce kısa süre beklenir.
 const RETRY_DELAYS = [500, 1000, 2000, 3000];
 
-const documentIdFromHash = () => {
-  const match = window.location.hash.match(/^#\/belge\/(\d+)$/);
-  return match ? Number(match[1]) : null;
-};
+type Route =
+  | { page: "library" }
+  | { page: "document"; id: number; tab?: "institution" }
+  | { page: "comparison"; id: number }
+  /** `documentId`: buraya gelinen belge */
+  | { page: "institutions"; documentId: number | null }
+  | { page: "institution"; id: number; documentId: number | null };
+
+function routeFromHash(): Route {
+  const { hash } = window.location;
+  const document = hash.match(/^#\/belge\/(\d+)(?:\/(kurum|karsilastir))?$/);
+  if (document) {
+    const id = Number(document[1]);
+    if (document[2] === "karsilastir") return { page: "comparison", id };
+    return { page: "document", id, tab: document[2] ? "institution" : undefined };
+  }
+  const institution = hash.match(/^#\/kurumlar(?:\/(\d+))?(?:\/belge\/(\d+))?$/);
+  if (institution) {
+    const documentId = institution[2] ? Number(institution[2]) : null;
+    return institution[1]
+      ? { page: "institution", id: Number(institution[1]), documentId }
+      : { page: "institutions", documentId };
+  }
+  return { page: "library" };
+}
 
 export function App({ retryDelays = RETRY_DELAYS }: { retryDelays?: number[] }) {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
-  const [documentId, setDocumentId] = useState(documentIdFromHash);
+  const [route, setRoute] = useState(routeFromHash);
 
   const load = useCallback(async () => {
     for (let attempt = 0; ; attempt++) {
@@ -50,7 +73,7 @@ export function App({ retryDelays = RETRY_DELAYS }: { retryDelays?: number[] }) 
 
   useEffect(() => {
     const onHashChange = () => {
-      setDocumentId(documentIdFromHash());
+      setRoute(routeFromHash());
       void load();
     };
     window.addEventListener("hashchange", onHashChange);
@@ -84,8 +107,26 @@ export function App({ retryDelays = RETRY_DELAYS }: { retryDelays?: number[] }) 
     );
   }
 
-  if (documentId !== null) {
-    return <Review key={documentId} id={documentId} appName={state.status.app_name} />;
+  const { status, documents } = state;
+  const appName = status.app_name;
+  switch (route.page) {
+    case "document":
+      return <Review key={route.id} id={route.id} appName={appName} initialTab={route.tab} />;
+    case "comparison":
+      return <Comparison key={route.id} id={route.id} appName={appName} />;
+    case "institutions":
+      return <InstitutionList appName={appName} documentId={route.documentId} />;
+    case "institution":
+      return (
+        <InstitutionEditor
+          key={route.id}
+          id={route.id}
+          appName={appName}
+          documents={documents}
+          documentId={route.documentId}
+        />
+      );
+    default:
+      return <Library status={status} documents={documents} />;
   }
-  return <Library status={state.status} documents={state.documents} />;
 }

@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .analyzers.service import fail_interrupted_runs
-from .api import citations, documents, system
+from .api import citations, documents, profiles, system
 from .config import Settings, get_settings
 from .db import create_schema, make_engine
 from .models import Base
@@ -35,6 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(system.router, prefix="/api")
     app.include_router(documents.router, prefix="/api")
     app.include_router(citations.router, prefix="/api")
+    app.include_router(profiles.router, prefix="/api")
     return app
 
 

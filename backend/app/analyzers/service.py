@@ -6,14 +6,17 @@ from collections.abc import Callable
 from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.orm import Session
 
+from ..documents.docx_format import measure
 from ..models import (
     AnalysisModule,
     AnalysisRun,
     Document,
     Finding,
     FindingMethod,
+    InstitutionProfile,
     InTextCitation,
     Reference,
+    Rule,
     RunStatus,
     Segment,
     Severity,
@@ -23,6 +26,7 @@ from ..sources import SourceClient
 from .audit import CitationAudit, audit_citations
 from .headings import audit_headings
 from .references import short_label
+from .rules import Outcome, RuleContext, RuleStatus, RuleType, parse_rule
 from .verification import UNREACHABLE, verify
 
 logger = logging.getLogger(__name__)
@@ -50,6 +54,7 @@ def refresh_audits(session: Session, document: Document) -> None:
         session, document, AnalysisModule.HEADINGS, audit_headings(segments, check_levels=is_word)
     )
     _refresh_citations(session, document, audit_citations(document.text, segments))
+    refresh_rules(session, document)
 
 
 def _replace_run(
@@ -63,6 +68,86 @@ def _replace_run(
     session.add(
         AnalysisRun(
             document_id=document.id, module=module, status=RunStatus.COMPLETED, findings=findings
+        )
+    )
+
+
+# --- Kurum kuralları ----------------------------------------------------------------------
+
+
+def rule_context(session: Session, document: Document) -> RuleContext:
+    segments = _segments(session, document)
+    audit = audit_citations(document.text, segments)
+    content = document.file.content if document.file else None
+    is_word = document.media_type == DOCX_TYPE and content is not None
+    return RuleContext(
+        text=document.text,
+        title=document.title,
+        segments=segments,
+        citations=audit.citations,
+        references=audit.references,
+        measure=(lambda: measure(content, document.text)) if is_word else None,
+    )
+
+
+def check_rules(
+    context: RuleContext, profile: InstitutionProfile
+) -> list[tuple[Rule, str, Outcome]]:
+    """Etkin kuralları sırayla dener; her kural için okunur açıklamayı ve sonucu verir."""
+    results = []
+    for rule in sorted(profile.rules, key=lambda rule: rule.id):
+        if not rule.is_active:
+            continue
+        parsed = parse_rule(RuleType(rule.rule_type), rule.params, rule.scope)
+        results.append((rule, parsed.describe(rule.scope), parsed.check(context, rule.scope)))
+    return results
+
+
+def refresh_rules(session: Session, document: Document) -> None:
+    """Uyulmayan kuralları bulgu olarak yazar. Kurum seçilmediyse eski sonuç silinir."""
+    session.execute(
+        delete(AnalysisRun).where(
+            AnalysisRun.document_id == document.id, AnalysisRun.module == AnalysisModule.RULES
+        )
+    )
+    profile = session.get(InstitutionProfile, document.profile_id) if document.profile_id else None
+    if profile is None:
+        return
+    findings = [
+        Finding(
+            code=f"rule_{rule.rule_type}",
+            severity=rule.severity,
+            method=FindingMethod.DETERMINISTIC,
+            message=outcome.message,
+            evidence={
+                "profile": profile.name,
+                "rule": description,
+                "clause": rule.source_clause,
+                "details": outcome.details,
+                "places": outcome.places,
+            },
+            start=outcome.places[0][0] if outcome.places else None,
+            end=outcome.places[0][1] if outcome.places else None,
+        )
+        for rule, description, outcome in check_rules(rule_context(session, document), profile)
+        if outcome.status == RuleStatus.FAILED
+    ]
+    session.add(
+        AnalysisRun(
+            document_id=document.id,
+            profile_id=profile.id,
+            module=AnalysisModule.RULES,
+            status=RunStatus.COMPLETED,
+            findings=findings,
+        )
+    )
+    session.flush()
+
+
+def forget_rule_results(session: Session, profile_id: int) -> None:
+    session.execute(
+        delete(AnalysisRun).where(
+            AnalysisRun.profile_id == profile_id, AnalysisRun.module == AnalysisModule.RULES
         )
     )
 

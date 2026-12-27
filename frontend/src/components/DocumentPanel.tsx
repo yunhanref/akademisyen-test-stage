@@ -8,7 +8,8 @@ import {
 } from "../api/client";
 import { ROLE_LABELS } from "../text";
 
-const EXPECTED = ["abstract", "keywords", "introduction", "method", "results", "conclusion", "references"];
+/** Kurum seçilmediyse gösterilen yaygın bölümler */
+const COMMON = ["abstract", "keywords", "introduction", "method", "results", "conclusion", "references"];
 const LANGUAGES: Record<string, string> = { tr: "Türkçe", en: "İngilizce" };
 
 export function DocumentPanel({
@@ -26,6 +27,13 @@ export function DocumentPanel({
   onSelect: (section: Section) => void;
   onError: (message: string) => void;
 }) {
+  const chosen = document.profile_id !== null;
+  const expected = document.required_sections.length
+    ? document.required_sections
+    : COMMON.map((role) => ({
+        section: role,
+        start: document.sections.find((item) => item.role === role)?.start ?? null,
+      }));
   const [confirming, setConfirming] = useState(false);
   // Sayfa sayısı yalnızca PDF’te bilinir.
   const isPdf = document.page_count !== null;
@@ -89,10 +97,11 @@ export function DocumentPanel({
         <h3>Bölümler doğru bulundu mu?</h3>
         <p>Denetimler bu listeye göre yapılacak.</p>
         <ul className="checklist">
-          {EXPECTED.map((role) => {
-            const section = document.sections.find((item) => item.role === role);
+          {expected.map(({ section: wanted, start }) => {
+            const section = document.sections.find((item) => item.start === start);
+            const name = ROLE_LABELS[wanted] ?? wanted;
             return (
-              <li key={role}>
+              <li key={wanted}>
                 {section ? (
                   <Check className="found" size={20} aria-hidden />
                 ) : (
@@ -107,21 +116,23 @@ export function DocumentPanel({
                         onSelect(section);
                       }}
                     >
-                      {ROLE_LABELS[role]}
+                      {name}
                     </a>
                   ) : (
-                    ROLE_LABELS[role]
+                    name
                   )}
                 </span>
                 <span>
                   {section ? (
                     `${section.word_count} kelime`
+                  ) : !(wanted in ROLE_LABELS) ? (
+                    "yok"
                   ) : (
                     <button
                       type="button"
                       className="button small"
-                      aria-label={`${ROLE_LABELS[role]} bölümünü metinde göster`}
-                      onClick={() => onFind(role)}
+                      aria-label={`${name} bölümünü metinde göster`}
+                      onClick={() => onFind(wanted)}
                     >
                       Metinde göster
                     </button>
@@ -132,8 +143,11 @@ export function DocumentPanel({
           })}
         </ul>
         <p className="muted">
-          Kurum seçilmediği için hangi bölümlerin zorunlu olduğu denetlenmedi. Bu liste yaygın
-          bölümleri gösterir.
+          {document.required_sections.length
+            ? "Bu liste seçtiğiniz kurumun zorunlu bölümlerini gösterir."
+            : chosen
+              ? "Seçtiğiniz kurumda zorunlu bölüm kuralı yok. Bu liste yaygın bölümleri gösterir."
+              : "Kurum seçilmediği için hangi bölümlerin zorunlu olduğu denetlenmedi. Bu liste yaygın bölümleri gösterir."}
         </p>
         <button type="button" className="button" onClick={onEdit}>
           Bölümleri düzenle

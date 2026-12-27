@@ -7,6 +7,8 @@ Zotero gibi programlar atıfları ve kaynakçayı burada tuttuğu için XML doğ
 import io
 import re
 import zipfile
+from collections.abc import Iterator
+from typing import Any
 
 import docx
 from docx.oxml.ns import qn
@@ -31,21 +33,12 @@ def read_docx(data: bytes) -> ParsedFile:
     except Exception as error:
         raise UnreadableDocument("Word belgesi açılamadı. Dosya bozuk olabilir.") from error
 
-    styles = _StyleTable(document)
+    styles = StyleTable(document)
     title = None
     blocks: list[Block] = []
-    for element in document.element.body.iter(qn("w:p"), qn("w:tr")):
+    for element, text in iter_blocks(document):
         if element.tag == qn("w:tr"):
-            if any(parent.tag == qn("w:txbxContent") for parent in element.iterancestors()):
-                continue
-            cells = [_text(cell) for cell in element.findall(qn("w:tc"))]
-            if any(cells):
-                blocks.append(Block(" | ".join(cells)))
-            continue
-        if any(parent.tag in _SKIPPED_PARENTS for parent in element.iterancestors()):
-            continue
-        text = _text(element)
-        if not text:
+            blocks.append(Block(text))
             continue
         style = styles.name(element)
         if style == "title" and title is None:
@@ -57,6 +50,20 @@ def read_docx(data: bytes) -> ParsedFile:
     if not blocks:
         raise UnreadableDocument("Belgede okunabilir metin bulunamadı.")
     return ParsedFile(blocks, title=title, warnings=_warnings(document))
+
+
+def iter_blocks(document) -> Iterator[tuple[Any, str]]:
+    """Metne giren paragrafları ve tablo satırlarını belgedeki sırayla verir."""
+    for element in document.element.body.iter(qn("w:p"), qn("w:tr")):
+        if element.tag == qn("w:tr"):
+            if any(parent.tag == qn("w:txbxContent") for parent in element.iterancestors()):
+                continue
+            cells = [_text(cell) for cell in element.findall(qn("w:tc"))]
+            if any(cells):
+                yield element, " | ".join(cells)
+        elif not any(parent.tag in _SKIPPED_PARENTS for parent in element.iterancestors()):
+            if text := _text(element):
+                yield element, text
 
 
 def _text(element) -> str:
@@ -75,7 +82,7 @@ def _text(element) -> str:
     return re.sub(r"\s+", " ", "".join(parts)).strip()
 
 
-class _StyleTable:
+class StyleTable:
     """Stil adı, ana hat düzeyi ve kalınlık bilgisini stil zincirinden çözer."""
 
     def __init__(self, document) -> None:
@@ -92,7 +99,15 @@ class _StyleTable:
     def chain(self, paragraph):
         properties = paragraph.find(qn("w:pPr"))
         reference = None if properties is None else properties.find(qn("w:pStyle"))
-        style = self._default if reference is None else self._by_id.get(reference.get(qn("w:val")))
+        if reference is None:
+            return self._ancestry(self._default)
+        return self.based_on(reference)
+
+    def based_on(self, reference):
+        """Stili ve dayandığı stilleri yakından uzağa verir."""
+        return self._ancestry(self._by_id.get(reference.get(qn("w:val"))))
+
+    def _ancestry(self, style):
         seen = set()
         while style is not None and id(style) not in seen:
             seen.add(id(style))
@@ -128,7 +143,7 @@ def _bold(properties) -> bool | None:
     return None if mark is None else mark.get(qn("w:val"), "1") not in ("0", "false", "off")
 
 
-def _heading_level(paragraph, text: str, styles: _StyleTable) -> int | None:
+def _heading_level(paragraph, text: str, styles: StyleTable) -> int | None:
     level = styles.outline_level(paragraph)
     if level is not None:
         return level

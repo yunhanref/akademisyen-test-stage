@@ -8,7 +8,8 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from ..analyzers.service import DOCX_TYPE, latest_run, refresh_audits
+from ..analyzers.rules import required_sections
+from ..analyzers.service import DOCX_TYPE, latest_run, refresh_audits, refresh_rules
 from ..db import get_session
 from ..documents.blocks import UnreadableDocument
 from ..documents.docx_reader import read_docx
@@ -24,7 +25,15 @@ from ..documents.structure import (
     remove_mark,
     word_count,
 )
-from ..models import AnalysisModule, Document, DocumentFile, Segment, SegmentKind, TextView
+from ..models import (
+    AnalysisModule,
+    Document,
+    DocumentFile,
+    InstitutionProfile,
+    Segment,
+    SegmentKind,
+    TextView,
+)
 from .audit_view import AuditView, audit_view
 
 router = APIRouter(prefix="/documents", tags=["belgeler"])
@@ -65,6 +74,13 @@ class SectionView(TextRange):
     ignored: list[TextRange]
 
 
+class RequiredSectionView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    section: str
+    start: int | None
+
+
 class DocumentDetail(DocumentSummary):
     # Belgenin adının metindeki satırı. Ad elle yazıldıysa veya bulunamadıysa boştur.
     title_range: TextRange | None
@@ -76,6 +92,9 @@ class DocumentDetail(DocumentSummary):
     warnings: list[str]
     external_ai_consent: bool
     text_view: TextView
+    profile_id: int | None
+    # Seçilen kurumun zorunlu bölümleri; kurum seçilmediyse boştur.
+    required_sections: list[RequiredSectionView]
     sections: list[SectionView]
     audit: AuditView
 
@@ -142,12 +161,12 @@ def upload_document(file: UploadFile, session: DbSession) -> DocumentDetail:
     session.flush()
     refresh_audits(session, document)
     session.commit()
-    return _detail(session, document)
+    return document_detail(session, document)
 
 
 @router.get("/{document_id}")
 def read_document(document_id: int, session: DbSession) -> DocumentDetail:
-    return _detail(session, get_document(session, document_id))
+    return document_detail(session, get_document(session, document_id))
 
 
 @router.get("/{document_id}/file")
@@ -173,8 +192,10 @@ def update_document(document_id: int, update: DocumentUpdate, session: DbSession
     document = get_document(session, document_id)
     for name, value in update.model_dump(exclude_none=True).items():
         setattr(document, name, value)
+    if update.title is not None:
+        refresh_rules(session, document)
     session.commit()
-    return _detail(session, document)
+    return document_detail(session, document)
 
 
 @router.delete("/{document_id}/title")
@@ -182,8 +203,9 @@ def clear_title(document_id: int, session: DbSession) -> DocumentDetail:
     """Yanlış seçilen adı kaldırır. Metindeki satır kalır, yenisi seçilene dek dosya adı görünür."""
     document = get_document(session, document_id)
     document.title = _fallback_title(document.filename)
+    refresh_rules(session, document)
     session.commit()
-    return _detail(session, document)
+    return document_detail(session, document)
 
 
 @router.delete("/{document_id}", status_code=204)
@@ -256,6 +278,10 @@ def get_document(session: Session, document_id: int) -> Document:
     if latest_run(session, document_id, AnalysisModule.HEADINGS) is None:
         refresh_audits(session, document)
         session.commit()
+    # Kurumun kuralları değiştiyse eski sonuç silinmiştir.
+    elif document.profile_id and latest_run(session, document_id, AnalysisModule.RULES) is None:
+        refresh_rules(session, document)
+        session.commit()
     return document
 
 
@@ -292,10 +318,10 @@ def _replace_sections(
     session.flush()
     refresh_audits(session, document)
     session.commit()
-    return _detail(session, document)
+    return document_detail(session, document)
 
 
-def _detail(session: Session, document: Document) -> DocumentDetail:
+def document_detail(session: Session, document: Document) -> DocumentDetail:
     query = (
         select(Segment.parent_id, Segment.start, Segment.end)
         .where(Segment.document_id == document.id, Segment.kind == SegmentKind.PARAGRAPH)
@@ -345,6 +371,7 @@ def _detail(session: Session, document: Document) -> DocumentDetail:
                 ignored=[r for r in ignored if section.start <= r.start <= section.end],
             )
         )
+    profile = session.get(InstitutionProfile, document.profile_id) if document.profile_id else None
     return DocumentDetail(
         id=document.id,
         title=document.title,
@@ -358,6 +385,11 @@ def _detail(session: Session, document: Document) -> DocumentDetail:
         warnings=document.warnings,
         external_ai_consent=document.external_ai_consent,
         text_view=document.text_view,
+        profile_id=document.profile_id,
+        required_sections=[
+            RequiredSectionView.model_validate(item)
+            for item in required_sections(profile.rules if profile else [], sections)
+        ],
         sections=views,
         audit=audit_view(session, document),
     )

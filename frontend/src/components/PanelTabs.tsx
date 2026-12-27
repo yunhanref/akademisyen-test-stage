@@ -1,11 +1,12 @@
 import type { KeyboardEvent } from "react";
 
-export type PanelTab = "findings" | "sources" | "style" | "document";
+export type PanelTab = "findings" | "sources" | "style" | "institution" | "document";
 
 const TABS: [PanelTab, string][] = [
   ["findings", "Bulgular"],
   ["sources", "Kaynaklar"],
   ["style", "Stil"],
+  ["institution", "Kurum"],
   ["document", "Belge"],
 ];
 
@@ -13,11 +14,14 @@ const TABS: [PanelTab, string][] = [
 export function PanelTabs({
   value,
   findingCount,
+  ruleCount,
   documentNeedsAttention,
   onChange,
 }: {
   value: PanelTab;
   findingCount: number;
+  /** Uyulmayan kurum kuralları */
+  ruleCount: number;
   documentNeedsAttention: boolean;
   onChange: (tab: PanelTab) => void;
 }) {
@@ -46,6 +50,7 @@ export function PanelTabs({
         >
           {name}
           {tab === "findings" && findingCount > 0 && <span className="count">{findingCount}</span>}
+          {tab === "institution" && ruleCount > 0 && <span className="count">{ruleCount}</span>}
           {tab === "document" && documentNeedsAttention && (
             <span className="count">
               <span aria-hidden>!</span>

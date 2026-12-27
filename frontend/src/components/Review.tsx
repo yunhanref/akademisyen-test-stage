@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   addSection,
+  chooseProfile,
   clearTitle,
   fetchAudit,
   fetchConversion,
@@ -26,6 +27,7 @@ import {
   findingKey,
   FindingList,
   FindingPanel,
+  isRuleFinding,
   SEVERITY_LABELS,
   SourcesPanel,
 } from "./AuditPanel";
@@ -39,6 +41,7 @@ import {
   LineEditor,
   TitleEditor,
 } from "./EditPanels";
+import { InstitutionPanel, useRuleReport, type RuleFocus } from "./InstitutionPanel";
 import { PanelTabs, type PanelTab } from "./PanelTabs";
 import { Sidebar } from "./Sidebar";
 
@@ -61,12 +64,21 @@ type Mode =
   | { kind: "line"; range: TextRange; find: string | null }
   | { kind: "title"; value: string; from: "view" | "edit" };
 
-export function Review({ id, appName }: { id: number; appName: string }) {
+export function Review({
+  id,
+  appName,
+  initialTab = "findings",
+}: {
+  id: number;
+  appName: string;
+  initialTab?: PanelTab;
+}) {
   const [detail, setDetail] = useState<DocumentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<Mode>({ kind: "view" });
-  const [tab, setTab] = useState<PanelTab>("findings");
+  const [tab, setTab] = useState(initialTab);
+  const [ruleFocus, setRuleFocus] = useState<RuleFocus | null>(null);
   const [conversion, setConversion] = useState<Conversion | null>(null);
   const [conversionError, setConversionError] = useState<string | null>(null);
   const [active, setActive] = useState<number | null>(null);
@@ -140,7 +152,9 @@ export function Review({ id, appName }: { id: number; appName: string }) {
 
   // Bulgular ve bölümler özgün metne göredir; IEEE'de numaralar değişmiş olabilir.
   const textView =
-    mode.kind === "view" && detail?.audit.references.length ? detail.text_view : "original";
+    mode.kind === "view" && !ruleFocus && detail?.audit.references.length
+      ? detail.text_view
+      : "original";
 
   // Bölümler değişince kaynakça da değişmiş olabilir; dönüşüm yeniden istenir.
   const sections = detail?.sections;
@@ -156,6 +170,8 @@ export function Review({ id, appName }: { id: number; appName: string }) {
       current = false;
     };
   }, [id, textView, sections]);
+
+  const rules = useRuleReport(detail, tab === "institution");
 
   const slice = useMemo(() => makeSlicer(detail?.text ?? ""), [detail?.text]);
 
@@ -178,7 +194,11 @@ export function Review({ id, appName }: { id: number; appName: string }) {
     );
   }
 
-  const { audit } = detail;
+  const ruleFindings = detail.audit.findings.filter(isRuleFinding);
+  const audit = {
+    ...detail.audit,
+    findings: detail.audit.findings.filter((item) => !isRuleFinding(item)),
+  };
   const selected =
     mode.kind === "finding"
       ? audit.findings.find((item) => findingKey(item) === mode.key)
@@ -205,7 +225,13 @@ export function Review({ id, appName }: { id: number; appName: string }) {
   function open(next: Mode) {
     setNotice(null);
     setError(null);
+    setRuleFocus(null);
     setMode(next);
+  }
+
+  function showPlace(focus: RuleFocus) {
+    setRuleFocus(focus);
+    scrollToMark(focus.places[focus.index]!.start);
   }
 
   /** Seçimi hemen gösterir, belgeyle birlikte saklar. */
@@ -296,33 +322,77 @@ export function Review({ id, appName }: { id: number; appName: string }) {
     );
   }
 
-  /** Metni bulguların işaretleriyle birlikte gösterir. */
+  /** Seçilen kuruma uymayan yerler; seçili kuralın yerleri önceliklidir. */
+  function ruleMarks() {
+    const isHeading = ({ start }: TextRange) =>
+      start === detail!.title_range?.start ||
+      detail!.sections.some((item) => item.heading !== null && item.start === start);
+    const all = (rules.report?.results ?? [])
+      .filter((item) => item.status === "failed")
+      .flatMap((item) =>
+        item.places.map((place, index) => ({
+          ...place,
+          active: ruleFocus?.ruleId === item.rule_id,
+          selected: ruleFocus?.ruleId === item.rule_id && ruleFocus.index === index,
+          // Paragraf biçimi bütün metni boyardı; yalnızca kural seçilince işaretlenir.
+          wide: item.rule_type === "paragraph_format" && !isHeading(place),
+          title: item.message,
+          onSelect: () => setRuleFocus({ ruleId: item.rule_id!, places: item.places, index }),
+        })),
+      );
+    const chosen = all.filter((item) => item.active);
+    const others = all.filter(
+      (item) =>
+        !item.active &&
+        !item.wide &&
+        !chosen.some((other) => other.start < item.end && other.end > item.start),
+    );
+    return [...chosen, ...others].sort((a, b) => a.start - b.start);
+  }
+
+  const findingMarks = () =>
+    audit.findings.map((finding) => ({
+      start: finding.start ?? 0,
+      end: finding.end ?? 0,
+      selected: selected?.start === finding.start,
+      title: `${SEVERITY_LABELS[finding.severity]}: ${finding.message}`,
+      onSelect: () => showFinding(finding),
+    }));
+
+  // Her sekme kendi hatalarını işaretler; ötekilerde metin temiz kalır.
+  const marks = editing
+    ? []
+    : tab === "findings"
+      ? findingMarks()
+      : tab === "institution"
+        ? ruleMarks()
+        : [];
+
+  /** Metni işaretleriyle birlikte gösterir. */
   function marked(range: TextRange) {
     if (converted) return restyled(range, converted);
-    const findings = editing ? [] : audit.findings;
     const pieces = [];
     let position = range.start;
-    for (const finding of findings) {
-      const start = Math.max(finding.start ?? 0, range.start);
-      const end = Math.min(finding.end ?? 0, range.end);
+    for (const mark of marks) {
+      const start = Math.max(mark.start, range.start);
+      const end = Math.min(mark.end, range.end);
       // Aynı yerdeki ikinci bulgu yeni işaret eklemez; "Sonraki bulgu" ile görülür.
       if (start < position || end <= start) continue;
-      const here = selected?.start === finding.start;
       pieces.push(slice({ start: position, end: start }));
       pieces.push(
         <mark
           key={start}
-          data-start={finding.start}
-          className={here ? "selected" : undefined}
+          data-start={mark.start}
+          className={mark.selected ? "selected" : undefined}
           role="button"
           tabIndex={0}
-          aria-pressed={here}
-          title={`${SEVERITY_LABELS[finding.severity]}: ${finding.message}`}
-          onClick={() => showFinding(finding)}
+          aria-pressed={mark.selected}
+          title={mark.title}
+          onClick={mark.onSelect}
           onKeyDown={(event) => {
             if (event.key !== "Enter" && event.key !== " ") return;
             event.preventDefault();
-            showFinding(finding);
+            mark.onSelect();
           }}
         >
           {slice({ start, end })}
@@ -451,7 +521,7 @@ export function Review({ id, appName }: { id: number; appName: string }) {
   // Ad metinde bulunduysa kendi yerinde, bulunmadıysa en üstte gösterilir.
   const titleRow = (
     <div key="title" className={`line title${mode.kind === "title" ? " selected" : ""}`}>
-      <h1>{detail.title}</h1>
+      <h1>{detail.title_range ? marked(detail.title_range) : detail.title}</h1>
       {editing && mode.kind !== "title" && (
         <button
           type="button"
@@ -542,7 +612,7 @@ export function Review({ id, appName }: { id: number; appName: string }) {
           {converted && textView !== "original" ? (
             <div className="view-bar" lang="tr">
               <span>
-                <strong>{VIEW_NAMES[textView]} görünümü.</strong> Bulgular özgün metinde işaretlenir.
+                <strong>{VIEW_NAMES[textView]} görünümü.</strong> Hatalar özgün metinde işaretlenir.
               </span>
               <button
                 type="button"
@@ -568,7 +638,7 @@ export function Review({ id, appName }: { id: number; appName: string }) {
                 >
                   {inlineHeading(item) ? (
                     <p>
-                      <strong>{slice(inlineHeading(item)!)}</strong>
+                      <strong>{marked(inlineHeading(item)!)}</strong>
                       {marked(item.paragraphs[0]!)}
                     </p>
                   ) : (
@@ -604,6 +674,7 @@ export function Review({ id, appName }: { id: number; appName: string }) {
             <PanelTabs
               value={tab}
               findingCount={audit.findings.length}
+              ruleCount={ruleFindings.length}
               documentNeedsAttention={!detail.title_found || detail.warnings.length > 0}
               onChange={openTab}
             />
@@ -740,6 +811,21 @@ export function Review({ id, appName }: { id: number; appName: string }) {
                     <p>Kaynakça kaydı bulunamadığı için dönüştürme yapılamıyor.</p>
                   </>
                 ))}
+              {viewing && tab === "institution" && (
+                <InstitutionPanel
+                  document={detail}
+                  report={rules.report}
+                  error={rules.error}
+                  busy={busy}
+                  focus={ruleFocus}
+                  onChoose={(profileId) => {
+                    setRuleFocus(null);
+                    void run(() => chooseProfile(id, profileId));
+                  }}
+                  onFocus={showPlace}
+                  onError={setError}
+                />
+              )}
               {viewing && tab === "document" && (
                 <DocumentPanel
                   document={detail}

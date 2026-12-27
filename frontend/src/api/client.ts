@@ -37,6 +37,10 @@ export interface DocumentDetail extends DocumentSummary {
   warnings: string[];
   external_ai_consent: boolean;
   text_view: TextView;
+  /** Belgenin denetlendiği kurum */
+  profile_id: number | null;
+  /** Kurumun zorunlu bölümleri: tür veya kurumun yazdığı başlık, belgedeki yeriyle */
+  required_sections: { section: string; start: number | null }[];
   sections: Section[];
   audit: Audit;
 }
@@ -194,3 +198,105 @@ export const setSectionRole = (id: number, start: number, role: string | null) =
 
 export const removeSection = (id: number, start: number) =>
   request<DocumentDetail>(`/documents/${id}/sections/${start}`, "DELETE");
+
+// --- Kurum kuralları ---------------------------------------------------------
+
+export type RuleType =
+  | "word_count"
+  | "item_count"
+  | "required_sections"
+  | "section_order"
+  | "heading_format"
+  | "citation_style"
+  | "reference_fields"
+  | "text_pattern"
+  | "paragraph_format"
+  | "page_margins";
+
+export type RuleParams = Record<string, unknown>;
+
+export interface RuleInput {
+  /** Boşsa kuralın açıklaması ad olur. */
+  name: string;
+  rule_type: RuleType;
+  params: RuleParams;
+  scope: string | null;
+  severity: Finding["severity"];
+  source_clause: string | null;
+  is_active: boolean;
+}
+
+export interface Rule extends RuleInput {
+  id: number;
+  description: string;
+}
+
+export interface ProfileSummary {
+  id: number;
+  name: string;
+  description: string;
+  rule_count: number;
+  active_count: number;
+}
+
+export interface Profile extends ProfileSummary {
+  rules: Rule[];
+}
+
+/** Yayımlanmış kılavuzdan hazırlanmış, eklenmeye hazır kurum */
+export interface Preset {
+  key: string;
+  name: string;
+  description: string;
+  rule_count: number;
+}
+
+export type RuleStatus = "passed" | "failed" | "not_checked";
+
+export interface RuleResult {
+  rule_id: number | null;
+  rule_type: RuleType;
+  name: string;
+  severity: Finding["severity"];
+  source_clause: string | null;
+  description: string;
+  /** İki kurumun aynı konudaki kurallarını eşleştirir. */
+  topic: string;
+  status: RuleStatus;
+  message: string;
+  details: string[];
+  places: TextRange[];
+}
+
+export interface RuleReport {
+  profile_id: number;
+  profile_name: string;
+  passed: number;
+  failed: number;
+  not_checked: number;
+  results: RuleResult[];
+}
+
+export const fetchProfiles = () => request<ProfileSummary[]>("/profiles");
+export const fetchPresets = () => request<Preset[]>("/profile-presets");
+export const fetchProfile = (id: number) => request<Profile>(`/profiles/${id}`);
+export const createProfile = (profile: { name?: string; copy_of?: number; preset?: string }) =>
+  request<Profile>("/profiles", "POST", profile);
+export const updateProfile = (id: number, profile: { name: string; description: string }) =>
+  request<Profile>(`/profiles/${id}`, "PUT", profile);
+export const deleteProfile = (id: number) => request<void>(`/profiles/${id}`, "DELETE");
+
+export const addRule = (profileId: number, rule: RuleInput) =>
+  request<Profile>(`/profiles/${profileId}/rules`, "POST", rule);
+export const updateRule = (profileId: number, ruleId: number, rule: RuleInput) =>
+  request<Profile>(`/profiles/${profileId}/rules/${ruleId}`, "PUT", rule);
+export const deleteRule = (profileId: number, ruleId: number) =>
+  request<Profile>(`/profiles/${profileId}/rules/${ruleId}`, "DELETE");
+
+export const chooseProfile = (id: number, profile_id: number | null) =>
+  request<DocumentDetail>(`/documents/${id}/profile`, "PUT", { profile_id });
+export const fetchRuleReport = (id: number, profileId: number) =>
+  request<RuleReport>(`/documents/${id}/rule-report?profile_id=${profileId}`);
+/** Kuralı kaydetmeden belgede dener. */
+export const tryRule = (id: number, rule: RuleInput) =>
+  request<RuleResult>(`/documents/${id}/rule-test`, "POST", rule);
