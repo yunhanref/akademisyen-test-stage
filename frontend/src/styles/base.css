@@ -1,0 +1,499 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font: 1rem/1.55 var(--font-body);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.15;
+  font-weight: 800;
+  text-wrap: balance;
+}
+
+h1 {
+  margin: 0 0 var(--space-3);
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
+}
+
+button,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+a {
+  color: var(--color-link);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Odak ekran okuyucu için taşınır; başlık tıklanabilir değildir. */
+h2[tabindex="-1"]:focus {
+  outline: none;
+}
+
+textarea {
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-text);
+  border-radius: var(--radius);
+  background: var(--color-background);
+  color: inherit;
+  text-decoration: none;
+}
+
+.button.primary {
+  border-color: var(--color-night);
+  background: var(--color-night);
+  color: #fff;
+}
+
+.button.danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.notice {
+  display: flex;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+  padding: 0.75rem var(--space-2);
+  border-left: 4px solid var(--color-marker);
+  background: var(--color-marker-soft);
+}
+
+.notice.error {
+  border-color: var(--color-danger);
+  background: #fdeaf1;
+}
+
+.notice.info {
+  border-color: var(--color-night-line);
+  background: var(--color-background);
+}
+
+.notice.done {
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0;
+  border-color: var(--color-ok);
+  background: #e3f5f0;
+}
+
+.notice.done button {
+  flex: none;
+  min-height: var(--control-height);
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.notice svg {
+  flex: none;
+  margin-top: 0.15em;
+}
+
+.checklist svg {
+  flex: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- Yerleşim ------------------------------------------------------------- */
+
+.layout {
+  display: grid;
+  grid-template-columns: 14.5rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100vh;
+  padding: 1.25rem var(--space-2);
+  overflow: auto;
+  background: var(--color-night);
+  color: #fff;
+}
+
+.sidebar :focus-visible {
+  outline-color: #fff;
+}
+
+.sidebar > strong {
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 0 0.75rem;
+  border-radius: var(--radius);
+  color: #fff;
+  text-decoration: none;
+}
+
+.nav-link[aria-current] {
+  background: var(--color-marker);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.page {
+  max-width: 60rem;
+  padding: var(--space-4);
+}
+
+/* --- Belge haritası --------------------------------------------------------- */
+
+.map {
+  display: grid;
+  gap: 2px;
+}
+
+.map button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 6px var(--space-1);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.map button[aria-pressed="true"] {
+  background: var(--color-night-line);
+}
+
+.map .level-2 {
+  padding-left: 1.25rem;
+}
+
+.map .level-3 {
+  padding-left: 2rem;
+}
+
+.map .bar {
+  height: 7px;
+  border-radius: 1px;
+  background: var(--color-night-line);
+}
+
+.map button[aria-pressed="true"] .bar {
+  background: var(--color-marker);
+}
+
+/* --- Belge listesi ----------------------------------------------------------- */
+
+.dropzone {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 2px dashed var(--color-night-line);
+  border-radius: 0.5rem;
+  background: var(--color-panel);
+}
+
+.dropzone.over {
+  border-style: solid;
+  background: var(--color-marker-soft);
+}
+
+.dropzone p {
+  margin: 0;
+}
+
+.dropzone input:focus-visible + .button {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.document-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.document-list li {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.document-list a {
+  display: block;
+  padding: 0.9rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.document-list a:hover strong {
+  text-decoration: underline;
+}
+
+.document-list strong,
+.document-list span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+/* --- İnceleme ekranı ----------------------------------------------------------- */
+
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+  min-height: 100vh;
+}
+
+.paper {
+  max-width: 47.5rem;
+  margin: 0 auto;
+  padding: var(--space-4);
+  font-size: 1.1rem;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+}
+
+.paper p {
+  margin: 0 0 0.9rem;
+}
+
+.paper section {
+  scroll-margin-top: var(--space-2);
+}
+
+.paper h1 {
+  margin: 0;
+}
+
+.paper h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+/* Düzenlenebilir satır: solda metin, sağda ne yapılacağını söyleyen düğme */
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin: 0 -0.5rem 0.9rem;
+  padding: 4px 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.line.heading {
+  margin-top: 1.4rem;
+  margin-bottom: 0.1rem;
+}
+
+.line.heading p {
+  margin: 0;
+}
+
+.line.title {
+  margin-bottom: var(--space-3);
+}
+
+.line.choice {
+  border: 1px dashed var(--color-night-line);
+}
+
+.line.ignored > :first-child {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+.line.selected {
+  background: var(--color-marker);
+}
+
+.button.small {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0 0.7rem;
+  font-size: 0.9rem;
+}
+
+.chosen-line {
+  margin: var(--space-2) 0;
+  padding: 0.75rem var(--space-2);
+  border-radius: var(--radius);
+  background: var(--color-marker);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.step {
+  margin: 0;
+}
+
+.evidence {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  padding: 1.75rem var(--space-3);
+  overflow: auto;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-panel);
+}
+
+.evidence h2 {
+  margin: 0 0 var(--space-1);
+  overflow-wrap: anywhere;
+  font-size: 1.5rem;
+}
+
+.evidence h3 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 1.1rem;
+}
+
+.evidence select,
+.evidence textarea {
+  width: 100%;
+  min-height: var(--control-height);
+  margin: 4px 0 var(--space-2);
+  padding: 0 0.6rem;
+  border: 1px solid var(--color-text);
+  border-radius: var(--radius);
+  background: var(--color-background);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checklist li {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+  gap: var(--space-1);
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.checklist li > span:last-child {
+  margin-left: auto;
+  color: var(--color-muted);
+  text-align: right;
+}
+
+.checklist .found {
+  color: var(--color-ok);
+}
+
+.consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.consent input {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--color-night);
+}
+
+@media (max-width: 67.5rem) {
+  .layout {
+    display: block;
+  }
+
+  .sidebar {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    height: auto;
+    padding: 0.75rem var(--space-2);
+  }
+
+  .map {
+    display: none;
+  }
+}
+
+@media (max-width: 47.5rem) {
+  .review {
+    display: block;
+  }
+
+  .evidence {
+    bottom: 0;
+    top: auto;
+    height: auto;
+    max-height: 46vh;
+    padding: var(--space-2);
+    border-top: 3px solid var(--color-night);
+    border-left: 0;
+  }
+
+  .evidence h2 {
+    font-size: 1.25rem;
+  }
+}

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yön B: Kanıt masası</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap">
+<style>
+:root{--gece:#17123f;--gece2:#2a2263;--zemin:#fff;--murekkep:#14121f;--soluk:#5a566b;--cizgi:#d8d5e3;--sari:#ffd83d;--yuksek:#c4124f;--orta:#8a5200;--dusuk:#4d4a5e;--bilgi:#0b6a5c}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}body{margin:0;background:var(--zemin);color:var(--murekkep);font:16px/1.55 "Atkinson Hyperlegible Next",system-ui,sans-serif;display:grid;grid-template-columns:232px minmax(0,1fr)}
+button{font:inherit;cursor:pointer;color:inherit}
+.sol{background:var(--gece);color:#fff;padding:20px 16px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh;overflow:auto}
+.sol strong{font-size:19px;font-weight:800;line-height:1.15}
+nav{display:grid;gap:4px}nav button{min-height:44px;border:0;background:none;text-align:left;padding:0 12px;border-radius:6px}
+nav button[aria-pressed=true]{background:var(--sari);color:var(--murekkep);font-weight:600}
+.harita{display:grid;gap:10px;font-size:14px}.harita>div{display:grid;gap:3px}
+.satirlar{display:grid;gap:3px}.sat{height:7px;background:#5b5399;border:0;padding:0;border-radius:1px;justify-self:start}
+.sat[data-f]{height:14px;background:var(--sari);min-width:24px}.sat[data-f].bilgi{background:#6fd3c1}.sat.secili{outline:2px solid #fff;outline-offset:1px}
+.sol small{color:#c9c4ea;font-size:13.5px}
+:focus-visible{outline:3px solid #5a3fff;outline-offset:2px}.sol :focus-visible{outline-color:#fff}
+main{min-height:100%}
+#inceleme{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,420px);min-height:100vh}
+article{padding:clamp(20px,3.5vw,48px);max-width:760px;margin:auto;font-size:17.5px;line-height:1.75;align-self:start}
+h1{font-size:clamp(25px,3vw,36px);line-height:1.12;font-weight:800;margin:0 0 22px;text-wrap:balance}
+h3{font-size:18px;margin:26px 0 4px}article p{margin:0 0 14px}
+mark{color:inherit;background:#fff3b5;padding:2px 1px;cursor:pointer;border-bottom:2px solid #b38f00;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+mark.bilgi{background:#d8f3ec;border-color:var(--bilgi)}mark.secili{background:var(--sari);border-color:var(--murekkep)}
+.kanit{border-left:1px solid var(--cizgi);background:#f5f3fb;padding:28px 24px;position:sticky;top:0;height:100vh;overflow:auto}
+.kanit h2{font-size:25px;line-height:1.15;margin:4px 0 10px;font-weight:800}
+.onem{font-weight:600}.onem.yuksek{color:var(--yuksek)}.onem.orta{color:var(--orta)}.onem.dusuk{color:var(--dusuk)}.onem.bilgi{color:var(--bilgi)}
+.kars{display:grid;margin:18px 0;border:1px solid var(--cizgi);border-radius:8px;overflow:hidden;background:#fff}
+.kars div{padding:14px 16px}.kars div+div{background:var(--gece);color:#fff}.kars small{display:block;font-size:14px;opacity:.85}.kars b{font-size:19px;line-height:1.3}
+.gez{display:flex;gap:8px;margin-top:22px}.gez button{flex:1;min-height:44px;border:1px solid var(--murekkep);background:#fff;border-radius:6px}
+a{color:#3b23c9}
+#panel{padding:clamp(20px,3.5vw,48px);max-width:1180px}
+#panel h2{font-size:21px;margin:36px 0 10px;font-weight:800}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--cizgi);vertical-align:top}thead th{font-size:14.5px;font-weight:600}
+.matris td{padding:4px}.matris td>div{min-height:52px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-start;background:#f5f3fb;padding:4px;border-radius:4px}
+.kare{min-width:44px;min-height:44px;border:0;border-radius:4px;color:#fff;font-weight:800;font-size:15px}.kare.yuksek{background:var(--yuksek)}.kare.orta{background:var(--sari);color:var(--murekkep)}.kare.dusuk{background:#d5d2e2;color:var(--murekkep)}
+.oncelik{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.oncelik button{text-align:left;border:0;background:var(--gece);color:#fff;border-radius:8px;padding:18px}.oncelik b{display:block;font-size:20px;line-height:1.2;margin:2px 0 8px}
+.uy{color:var(--bilgi);font-weight:600}.uymaz{color:var(--yuksek);font-weight:600}
+.ornek{font-size:14px;color:var(--soluk)}.kay{overflow-x:auto}
+@media(max-width:1080px){body{display:block}.sol{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px 16px}nav{display:flex}.harita,.sol small{display:none}}
+@media(max-width:760px){#inceleme{display:block}.kanit{position:sticky;bottom:0;top:auto;height:auto;max-height:46vh;border-left:0;border-top:3px solid var(--gece);padding:14px 16px}.kanit h2{font-size:20px}.oncelik{grid-template-columns:minmax(0,1fr)}th,td{font-size:14px;padding:8px 6px}.matris table{min-width:560px}}
+</style></head><body>
+<div class="sol"><strong>Akademik Denetim</strong><nav aria-label="Ekranlar"><button data-ekran="inceleme" aria-pressed="true">İnceleme</button><button data-ekran="panel" aria-pressed="false">Panel</button></nav><div class="harita" aria-label="Belge haritası"></div><small>Kurum: İstanbul Topkapı Ü.</small></div>
+<main>
+<div id="inceleme"><article><h1></h1><div id="metin"></div><p class="ornek">Örnek belge. Metin kurgudur, kaynaklar gerçektir. Tasarım önerisidir, analiz çalıştırılmamıştır.</p></article><aside class="kanit" aria-live="polite" aria-label="Seçili bulgu"></aside></div>
+<div id="panel" hidden><h1></h1><h2 style="margin-top:0">Önce bunlara bakın</h2><div class="oncelik"></div><h2>Sorunlar nerede?</h2><div class="kay matris"><table><thead id="mb"></thead><tbody id="mg"></tbody></table></div><p class="ornek">Her kare bir bulgudur. Y: yüksek, O: orta, D: düşük önem.</p><p id="yz"></p><h2>İki kuruma göre aynı belge</h2><table><thead><tr><th>Kural</th><th>Belgede</th><th>Topkapı Ü.</th><th>Başkent Ü. FBE</th></tr></thead><tbody id="kurum"></tbody></table></div>
+</main>
+<script src="ornek.js"></script><script>
+{
+const $=(s)=>document.querySelector(s);
+document.querySelectorAll("h1").forEach(h=>h.textContent=BELGE.baslik);
+$("#metin").innerHTML=belgeHtml();
+$(".harita").innerHTML=BELGE.bolumler.map(b=>`<div><span>${b.ad}</span><div class="satirlar">${b.p.map(p=>p.split(/(\[\[\w+\|(?:[^\]]|\](?!\]))*\]?\]\])/).filter(x=>x.trim()).map(x=>{const m=x.match(/^\[\[(\w+)\|/),w=Math.min(100,14+say(x)*3.2);return m?`<button class="sat ${bul(m[1]).onem}" style="width:${w}%" data-f="${m[1]}" aria-label="${bul(m[1]).ad}"></button>`:`<span class="sat" style="width:${w}%"></span>`}).join("")).join("")}</div></div>`).join("");
+const sira=[...document.querySelectorAll("mark")].map(m=>m.dataset.f);
+const git=baslat(id=>{const f=bul(id),i=sira.indexOf(id);
+  $(".kanit").innerHTML=`<span class="onem ${f.onem}">${ONEM[f.onem]}</span> · ${f.modul}<h2>${f.ad}</h2><div>${f.aciklama}</div><div class="kars"><div><small>Metinde</small><b>${f.metin}</b></div><div><small>Dayanak</small><b>${f.dayanak}</b></div></div><div><b>Yöntem:</b> ${YONTEM[f.yontem]}<br><b>Kapsam:</b> ${f.kapsam}</div>${f.oneri?`<p><b>Öneri:</b> ${f.oneri}</p>`:""}${f.bag?`<p><a href="${f.bag}">${f.bagAd}</a></p>`:""}<div class="gez"><button data-f="${sira[(i+sira.length-1)%sira.length]}">Önceki</button><button data-f="${sira[(i+1)%sira.length]}">Sonraki</button></div>`;
+  $(`mark[data-f="${id}"]`).scrollIntoView({block:"nearest"});});
+const ss=BULGULAR.filter(sorun);
+$(".oncelik").innerHTML=ss.filter(f=>f.onem==="yuksek").map(f=>`<button data-f="${f.id}">${f.modul}<b>${f.ad}</b>${f.aciklama}</button>`).join("");
+const mods=MODULLER.slice(0,3).map(m=>m.ad);
+$("#mb").innerHTML=`<tr><th>Bölüm</th>${mods.map(m=>`<th>${m}</th>`).join("")}</tr>`;
+$("#mg").innerHTML=BELGE.bolumler.map(b=>`<tr><th>${b.ad}</th>${mods.map(m=>`<td><div>${ss.filter(f=>f.bolum===b.ad&&f.modul===m).map(f=>`<button class="kare ${f.onem}" data-f="${f.id}" aria-label="${ONEM[f.onem]}: ${f.ad}" title="${f.ad}">${ONEM[f.onem][0]}</button>`).join("")}</div></td>`).join("")}</tr>`).join("");
+$("#yz").innerHTML=`<b>YZ kullanım analizi:</b> ${MODULLER[3].durum}`;
+const h=([t,o])=>`<td class="${o?"uy":"uymaz"}">${o?"✓ Uygun":"✕ Uygun değil"}<br><small>${t}</small></td>`;
+$("#kurum").innerHTML=KURUMLAR.map(k=>`<tr><td>${k.kural}</td><td>${k.belge}</td>${h(k.a)}${h(k.b)}</tr>`).join("");
+git("iddia");
+}
+</script></body></html>

@@ -1,0 +1,44 @@
+# Gizli bilgiler
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Yüklenen belgeler ve yerel veritabanı
+backend/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# Yalnızca yerelde kalan belgeler
+/README.md
+/proje_asamalari.md
+/SSD3264-Final-Projesi-Yonergesi.md
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Arayüz
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Günlük ve geçici dosyalar
+*.log
+*.tmp
+~$*
+
+# Araç ve işletim sistemi dosyaları
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
