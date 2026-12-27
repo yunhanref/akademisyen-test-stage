@@ -1,4 +1,4 @@
-import type { Section, TextRange } from "./api/client";
+import type { TextRange } from "./api/client";
 
 export const ROLE_LABELS: Record<string, string> = {
   front_matter: "Başlık ve kapak",
@@ -27,6 +27,3 @@ export function makeSlicer(text: string): (range: TextRange) => string {
   const characters = Array.from(text);
   return ({ start, end }) => characters.slice(start, end).join("");
 }
-
-export const sectionName = (section: Section) =>
-  section.heading ?? ROLE_LABELS[section.role ?? ""] ?? "Başlıksız bölüm";

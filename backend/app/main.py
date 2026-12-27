@@ -4,10 +4,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .api import documents, system
+from .analyzers.service import fail_interrupted_runs
+from .api import citations, documents, system
 from .config import Settings, get_settings
 from .db import create_schema, make_engine
 from .models import Base
+from .sources import SourceClient
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -17,17 +19,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.engine = make_engine(settings.database_url)
         create_schema(app.state.engine, Base.metadata)
+        fail_interrupted_runs(app.state.engine)
         yield
         app.state.engine.dispose()
 
     app = FastAPI(title=settings.app_name, lifespan=lifespan)
     app.state.settings = settings
+    app.state.make_source_client = lambda: SourceClient(
+        settings.crossref_mailto, settings.openalex_api_key.get_secret_value()
+    )
     # Başka bir sitenin alan adını bu bilgisayara yönlendirip belgeleri okumasını engeller.
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
     )
     app.include_router(system.router, prefix="/api")
     app.include_router(documents.router, prefix="/api")
+    app.include_router(citations.router, prefix="/api")
     return app
 
 

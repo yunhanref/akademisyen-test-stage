@@ -36,12 +36,15 @@ export function EditGuide({ onDone }: { onDone: () => void }) {
   return (
     <>
       <h2 tabIndex={-1}>Bölümleri düzenliyorsunuz</h2>
-      <p>Yanlış bulunan bölüm başlığının yanındaki “Düzenle” düğmesine basın.</p>
+      <p>Belgenin adı veya bir bölüm başlığı yanlış bulunduysa yanındaki “Düzenle” düğmesine basın.</p>
       <p>
         Uygulamanın kaçırdığı bir bölüm başlığı varsa yanındaki “Seç” düğmesine basın. Kesik çizgili
         satırlar hata değildir.
       </p>
-      <p className="muted">Yalnızca uygulamanın belgeyi nasıl okuduğu değişir, dosyanız değişmez.</p>
+      <p className="muted">
+        Burada yalnızca uygulamanın belgeyi nasıl okuduğu değişir. Belgenizdeki yazım ve numara
+        hataları “Bulgular” sekmesinde gösterilir; onları kendi dosyanızda düzeltin.
+      </p>
       <button type="button" className="button primary" onClick={onDone}>
         Bitti
       </button>
@@ -68,7 +71,7 @@ export function FindGuide({
       </p>
       <p>
         Bölüm başka bir türle bulunduysa geri dönüp “Bölümleri düzenle” ile türünü değiştirin. Belgede
-        yoksa bir şey yapmanız gerekmez.
+        yoksa aşağıdaki düğmeye basın.
       </p>
       <button type="button" className="button" onClick={onCancel}>
         Bu belgede yok
@@ -163,17 +166,26 @@ export function LineEditor({
 
 export function TitleEditor({
   value,
+  line,
   hasLines,
   busy,
   onChange,
   onSave,
+  onHeading,
+  onText,
+  onIgnore,
   onCancel,
 }: {
   value: string;
+  /** Uygulamanın ad saydığı satır; ad metinde değilse boş */
+  line: string | null;
   hasLines: boolean;
   busy: boolean;
   onChange: (value: string) => void;
   onSave: (title: string) => void;
+  onHeading: () => void;
+  onText: () => void;
+  onIgnore: () => void;
   onCancel: () => void;
 }) {
   const [missing, setMissing] = useState(false);
@@ -220,6 +232,24 @@ export function TitleEditor({
           Vazgeç
         </button>
       </div>
+      {line !== null && (
+        <>
+          <h3>Bu satır belgenin adı değilse</h3>
+          <blockquote className="chosen-line">{line}</blockquote>
+          <p>Doğrusunu seçin. Belgenin adını sonra belirtebilirsiniz.</p>
+          <div className="actions stacked">
+            <button type="button" className="button" disabled={busy} onClick={onHeading}>
+              Bölüm başlığı yap
+            </button>
+            <button type="button" className="button" disabled={busy} onClick={onText}>
+              Normal metin yap
+            </button>
+            <button type="button" className="button" disabled={busy} onClick={onIgnore}>
+              Yok say (dergi adı, üst bilgi)
+            </button>
+          </div>
+        </>
+      )}
     </form>
   );
 }

@@ -9,6 +9,7 @@ from .enums import (
     RunStatus,
     SegmentKind,
     Severity,
+    TextView,
     VerificationStatus,
 )
 from .institution import InstitutionProfile, Rule
@@ -29,5 +30,6 @@ __all__ = [
     "Segment",
     "SegmentKind",
     "Severity",
+    "TextView",
     "VerificationStatus",
 ]

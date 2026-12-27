@@ -3,7 +3,6 @@ import { useState } from "react";
 import {
   deleteDocument,
   messageOf,
-  setConsent,
   type DocumentDetail,
   type Section,
 } from "../api/client";
@@ -14,8 +13,6 @@ const LANGUAGES: Record<string, string> = { tr: "Türkçe", en: "İngilizce" };
 
 export function DocumentPanel({
   document,
-  busy,
-  run,
   onEdit,
   onFind,
   onTitle,
@@ -23,8 +20,6 @@ export function DocumentPanel({
   onError,
 }: {
   document: DocumentDetail;
-  busy: boolean;
-  run: (action: () => Promise<DocumentDetail>) => Promise<boolean>;
   onEdit: () => void;
   onFind: (role: string) => void;
   onTitle: () => void;
@@ -53,10 +48,10 @@ export function DocumentPanel({
   return (
     <>
       {document.title_found ? (
-        <h2>{document.title}</h2>
+        <h2 tabIndex={-1}>{document.title}</h2>
       ) : (
         <>
-          <h2>Belgenin adı bulunamadı</h2>
+          <h2 tabIndex={-1}>Belgenin adı bulunamadı</h2>
           <p>Şimdilik dosya adı gösteriliyor. Adı metinden seçebilir veya yazabilirsiniz.</p>
           <button type="button" className="button" onClick={onTitle}>
             Belgenin adını belirt
@@ -90,96 +85,80 @@ export function DocumentPanel({
         </p>
       ))}
 
-      <p className="notice info">
-        Bu sürüm yalnızca bölümleri bulur. Atıf ve kural hataları henüz işaretlenmiyor.
-      </p>
-
-      <h3>Bölümler doğru bulundu mu?</h3>
-      <p>Denetimler bu listeye göre yapılacak.</p>
-      <ul className="checklist">
-        {EXPECTED.map((role) => {
-          const section = document.sections.find((item) => item.role === role);
-          return (
-            <li key={role}>
-              {section ? (
-                <Check className="found" size={20} aria-hidden />
-              ) : (
-                <Minus size={20} aria-hidden />
-              )}
-              <span>
+      <section className="card">
+        <h3>Bölümler doğru bulundu mu?</h3>
+        <p>Denetimler bu listeye göre yapılacak.</p>
+        <ul className="checklist">
+          {EXPECTED.map((role) => {
+            const section = document.sections.find((item) => item.role === role);
+            return (
+              <li key={role}>
                 {section ? (
-                  <a
-                    href={`#bolum-${section.start}`}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      onSelect(section);
-                    }}
-                  >
-                    {ROLE_LABELS[role]}
-                  </a>
+                  <Check className="found" size={20} aria-hidden />
                 ) : (
-                  ROLE_LABELS[role]
+                  <Minus size={20} aria-hidden />
                 )}
-              </span>
-              <span>
-                {section ? (
-                  `${section.word_count} kelime`
-                ) : (
-                  <button
-                    type="button"
-                    className="button small"
-                    aria-label={`${ROLE_LABELS[role]} bölümünü metinde göster`}
-                    onClick={() => onFind(role)}
-                  >
-                    Metinde göster
-                  </button>
-                )}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="muted">Belgede olmayan bir bölüm için bir şey yapmanız gerekmez.</p>
-      <button type="button" className="button primary" onClick={onEdit}>
-        Bölümleri düzenle
-      </button>
-
-      <h3>Yapay zekâ izni</h3>
-      <label className="consent">
-        <input
-          type="checkbox"
-          checked={document.external_ai_consent}
-          disabled={busy}
-          onChange={(event) => {
-            const allowed = event.target.checked;
-            void run(() => setConsent(document.id, allowed));
-          }}
-        />
-        <span>
-          Yapay zekâ analizlerinde bu belgenin metni Anthropic’e gönderilebilir. Metin orada 30 gün
-          saklanabilir.
-        </span>
-      </label>
-      <p className="muted">İzin vermezseniz yalnızca bu bilgisayarda çalışan denetimler yapılır.</p>
-
-      <h3>Belgeyi sil</h3>
-      {confirming ? (
-        <div role="group" aria-label="Silme onayı">
-          <p>Belge ve sonuçları kalıcı olarak silinecek. Bu işlem geri alınamaz.</p>
-          <div className="actions">
-            <button type="button" className="button danger" onClick={() => void remove()}>
-              Kalıcı olarak sil
-            </button>
-            <button type="button" className="button" onClick={() => setConfirming(false)}>
-              Vazgeç
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" className="button danger" onClick={() => setConfirming(true)}>
-          <Trash2 size={18} aria-hidden /> Sil
+                <span>
+                  {section ? (
+                    <a
+                      href={`#bolum-${section.start}`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        onSelect(section);
+                      }}
+                    >
+                      {ROLE_LABELS[role]}
+                    </a>
+                  ) : (
+                    ROLE_LABELS[role]
+                  )}
+                </span>
+                <span>
+                  {section ? (
+                    `${section.word_count} kelime`
+                  ) : (
+                    <button
+                      type="button"
+                      className="button small"
+                      aria-label={`${ROLE_LABELS[role]} bölümünü metinde göster`}
+                      onClick={() => onFind(role)}
+                    >
+                      Metinde göster
+                    </button>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="muted">
+          Kurum seçilmediği için hangi bölümlerin zorunlu olduğu denetlenmedi. Bu liste yaygın
+          bölümleri gösterir.
+        </p>
+        <button type="button" className="button" onClick={onEdit}>
+          Bölümleri düzenle
         </button>
-      )}
+      </section>
+      <section className="card">
+        <h3>Belgeyi sil</h3>
+        {confirming ? (
+          <div role="group" aria-label="Silme onayı">
+            <p>Belge ve sonuçları kalıcı olarak silinecek. Bu işlem geri alınamaz.</p>
+            <div className="actions">
+              <button type="button" className="button danger" onClick={() => void remove()}>
+                Kalıcı olarak sil
+              </button>
+              <button type="button" className="button" onClick={() => setConfirming(false)}>
+                Vazgeç
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="button danger" onClick={() => setConfirming(true)}>
+            <Trash2 size={18} aria-hidden /> Sil
+          </button>
+        )}
+      </section>
     </>
   );
 }

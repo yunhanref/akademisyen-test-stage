@@ -22,7 +22,9 @@ class VerificationStatus(StrEnum):
 
 
 class AnalysisModule(StrEnum):
+    HEADINGS = "headings"
     CITATIONS = "citations"
+    REFERENCES = "references"
     RULES = "rules"
     CLAIMS = "claims"
     AI_USAGE = "ai_usage"
@@ -48,3 +50,11 @@ class FindingMethod(StrEnum):
     DETERMINISTIC = "deterministic"
     DATA_SOURCE = "data_source"
     AI_INTERPRETATION = "ai_interpretation"
+
+
+class TextView(StrEnum):
+    """Metnin ekranda gösterildiği stil. Kayıtlı metin hep özgündür."""
+
+    ORIGINAL = "original"
+    APA = "apa"
+    IEEE = "ieee"

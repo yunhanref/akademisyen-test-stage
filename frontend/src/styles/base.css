@@ -103,11 +103,6 @@ textarea {
   background: #fdeaf1;
 }
 
-.notice.info {
-  border-color: var(--color-night-line);
-  background: var(--color-background);
-}
-
 .notice.done {
   justify-content: space-between;
   align-items: center;
@@ -193,48 +188,6 @@ textarea {
 .page {
   max-width: 60rem;
   padding: var(--space-4);
-}
-
-/* --- Belge haritası --------------------------------------------------------- */
-
-.map {
-  display: grid;
-  gap: 2px;
-}
-
-.map button {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-  padding: 6px var(--space-1);
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  font-size: 0.9rem;
-  line-height: 1.3;
-  text-align: left;
-}
-
-.map button[aria-pressed="true"] {
-  background: var(--color-night-line);
-}
-
-.map .level-2 {
-  padding-left: 1.25rem;
-}
-
-.map .level-3 {
-  padding-left: 2rem;
-}
-
-.map .bar {
-  height: 7px;
-  border-radius: 1px;
-  background: var(--color-night-line);
-}
-
-.map button[aria-pressed="true"] .bar {
-  background: var(--color-marker);
 }
 
 /* --- Belge listesi ----------------------------------------------------------- */
@@ -421,6 +374,11 @@ textarea {
   gap: var(--space-1);
 }
 
+.actions.stacked {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .checklist {
   margin: 0;
   padding: 0;
@@ -446,20 +404,6 @@ textarea {
   color: var(--color-ok);
 }
 
-.consent {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-}
-
-.consent input {
-  flex: none;
-  width: 1.4rem;
-  height: 1.4rem;
-  margin: 0.1rem 0 0;
-  accent-color: var(--color-night);
-}
-
 @media (max-width: 67.5rem) {
   .layout {
     display: block;
@@ -471,10 +415,6 @@ textarea {
     align-items: center;
     height: auto;
     padding: 0.75rem var(--space-2);
-  }
-
-  .map {
-    display: none;
   }
 }
 
@@ -496,4 +436,300 @@ textarea {
   .evidence h2 {
     font-size: 1.25rem;
   }
+
+  .evidence .tabs {
+    margin: 0 calc(-1 * var(--space-2)) var(--space-2);
+    padding: 0 var(--space-1);
+  }
+}
+
+/* --- Sağ panel ------------------------------------------------------------------ */
+
+.evidence:has(.tabs) {
+  padding-top: 0;
+  scrollbar-gutter: stable;
+}
+
+.tabs {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  margin: 0 calc(-1 * var(--space-3)) var(--space-3);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-background);
+}
+
+.tabs button {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 3.5rem;
+  padding: 3px 0.4rem 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--color-muted);
+}
+
+.tabs button:hover {
+  color: var(--color-text);
+}
+
+.tabs button[aria-selected="true"] {
+  border-color: var(--color-night);
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.tabs button:focus-visible {
+  outline-offset: -4px;
+}
+
+.count {
+  min-width: 1.4rem;
+  padding: 0 0.35rem;
+  border-radius: 1rem;
+  background: var(--color-marker);
+  color: var(--color-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.4rem;
+  text-align: center;
+}
+
+.card {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-background);
+}
+
+.card > :first-child {
+  margin-top: 0;
+}
+
+.card > :last-child {
+  margin-bottom: 0;
+}
+
+ul.card {
+  padding-block: 0;
+  list-style: none;
+}
+
+ul.card > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.small:not(.button) {
+  font-size: 0.9rem;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+}
+
+.segmented {
+  display: flex;
+  margin: var(--space-2) 0;
+  border: 1px solid var(--color-text);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.segmented button {
+  flex: 1;
+  min-height: var(--control-height);
+  border: 0;
+  background: var(--color-background);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--color-night);
+  color: #fff;
+  font-weight: 600;
+}
+
+.segmented button:focus-visible {
+  outline-offset: -4px;
+}
+
+/* --- Bulgular ------------------------------------------------------------------ */
+
+.paper mark {
+  padding: 0.05em 0.15em;
+  border-bottom: 2px solid var(--color-danger);
+  background: var(--color-marker-soft);
+  color: inherit;
+  cursor: pointer;
+}
+
+.paper mark.selected {
+  background: var(--color-marker);
+}
+
+.finding-group h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.finding-group .card {
+  margin-top: 0;
+}
+
+.card-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  width: calc(100% + 2 * var(--space-2));
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0.8rem var(--space-2);
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.card-list li:first-child button {
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+
+.card-list li:last-child button {
+  border-radius: 0 0 0.5rem 0.5rem;
+}
+
+.card-list li:only-child button {
+  border-radius: 0.5rem;
+}
+
+.card-list button:hover {
+  background: var(--color-marker-soft);
+}
+
+.reference-states button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.findings svg {
+  flex: none;
+  color: var(--color-muted);
+}
+
+.severity {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.severity.high {
+  color: var(--color-danger);
+}
+
+.finding-meta {
+  display: flex;
+  justify-content: space-between;
+  margin: var(--space-1) 0 4px;
+}
+
+.evidence progress {
+  width: 100%;
+  accent-color: var(--color-night);
+}
+
+.state {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.state.verified {
+  color: var(--color-ok);
+}
+
+.state.problem {
+  color: var(--color-danger);
+}
+
+.excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.next {
+  margin-top: var(--space-2);
+}
+
+/* --- Stil görünümü ------------------------------------------------------------ */
+
+.view-bar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: 0.6rem var(--space-2);
+  border-radius: var(--radius);
+  background: var(--color-night);
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.view-bar .button {
+  color: var(--color-text);
+}
+
+.restyled {
+  border-bottom: 2px solid var(--color-night-line);
+  background: var(--color-panel);
+}
+
+.not-restyled {
+  border-bottom: 2px dashed var(--color-danger);
+}
+
+.not-restyled small {
+  color: var(--color-danger);
+}
+
+.gap {
+  display: block;
+  color: var(--color-danger);
+  font-size: 0.9rem;
+}
+
+.comparison {
+  width: 100%;
+  margin: var(--space-1) 0;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.comparison th,
+.comparison td {
+  padding: 0.5rem 0.5rem 0.5rem 0;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+  text-align: left;
+  vertical-align: top;
 }

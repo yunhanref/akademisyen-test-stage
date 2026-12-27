@@ -1,14 +1,4 @@
-import type { ReactNode } from "react";
-
-export function Sidebar({
-  appName,
-  current = false,
-  children,
-}: {
-  appName: string;
-  current?: boolean;
-  children?: ReactNode;
-}) {
+export function Sidebar({ appName, current = false }: { appName: string; current?: boolean }) {
   return (
     <div className="sidebar">
       <strong>{appName}</strong>
@@ -17,7 +7,6 @@ export function Sidebar({
           Belgeler
         </a>
       </nav>
-      {children}
     </div>
   );
 }

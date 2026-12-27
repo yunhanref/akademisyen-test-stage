@@ -217,6 +217,26 @@ def test_title_is_linked_to_its_line(client):
     assert (typed["title_found"], typed["title_range"]) == (True, None)
 
 
+def test_wrong_title_can_be_removed(client):
+    detail = upload(client, "hatali-tr.pdf").json()
+    url = f"/api/documents/{detail['id']}"
+    cleared = client.delete(f"{url}/title").json()
+    assert (cleared["title"], cleared["title_found"]) == ("hatali-tr", False)
+    assert (cleared["title_range"], cleared["text"]) == (None, detail["text"])
+    restored = client.patch(url, json={"title": detail["title"]}).json()
+    assert restored["title_range"] == detail["title_range"]
+
+
+def test_chosen_style_is_remembered(client):
+    detail = upload(client, "hatali-tr.pdf").json()
+    url = f"/api/documents/{detail['id']}"
+    assert detail["text_view"] == "original"
+    client.patch(url, json={"text_view": "apa"})
+    client.patch(url, json={"title": "Yeni ad"})
+    assert client.get(url).json()["text_view"] == "apa"
+    assert client.patch(url, json={"text_view": "mla"}).status_code == 422
+
+
 def test_upload_time_carries_its_time_zone(client):
     upload(client, "hatali-tr.docx")
     assert client.get("/api/documents").json()[0]["created_at"].endswith("Z")

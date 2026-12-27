@@ -10,7 +10,7 @@ from sqlalchemy import JSON, CheckConstraint, Column, ForeignKey, LargeBinary, S
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base, enum_column, utc_now
-from .enums import SegmentKind, VerificationStatus
+from .enums import SegmentKind, TextView, VerificationStatus
 
 if TYPE_CHECKING:
     from .analysis import AnalysisRun
@@ -37,6 +37,10 @@ class Document(Base):
     warnings: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     # Kullanıcının yok saydığı satırların başlangıcı: dergi adı, sayfa üst bilgisi gibi
     ignored_lines: Mapped[list[int]] = mapped_column(JSON, default=list, server_default="[]")
+    # Kullanıcının bu belge için seçtiği atıf stili
+    text_view: Mapped[TextView] = mapped_column(
+        enum_column(TextView), default=TextView.ORIGINAL, server_default="original"
+    )
     # Kullanıcı onay vermeden belge metni dış yapay zekâ servisine gönderilmez.
     external_ai_consent: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
@@ -100,12 +104,18 @@ class Reference(Base):
         ForeignKey("documents.id", ondelete="CASCADE"), index=True
     )
     position: Mapped[int]
+    # Kayıttaki veya sıradan çıkarılan numara; yazar–yıl düzeninde boştur.
+    number: Mapped[int | None]
+    start: Mapped[int] = mapped_column(default=0, server_default="0")
+    end: Mapped[int] = mapped_column(default=0, server_default="0")
     raw_text: Mapped[str] = mapped_column(Text)
     # CSL-JSON alanları. Metinde bulunmayan alan eklenmez, tahmin edilmez.
     fields: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     verification_status: Mapped[VerificationStatus] = mapped_column(
         enum_column(VerificationStatus), default=VerificationStatus.UNCHECKED
     )
+    # Karşılaştırma sonucu: farklar, eksik bilgiler, kaynak bağlantısı, geri çekilme
+    verification: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
 
     citations: Mapped[list["InTextCitation"]] = relationship(
         secondary=citation_references, back_populates="references", passive_deletes=True

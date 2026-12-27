@@ -25,6 +25,9 @@ class AnalysisRun(Base):
     module: Mapped[AnalysisModule] = mapped_column(enum_column(AnalysisModule))
     status: Mapped[RunStatus] = mapped_column(enum_column(RunStatus), default=RunStatus.PENDING)
     error: Mapped[str | None] = mapped_column(Text)
+    # Uzun süren çalışmalarda ilerleme
+    done: Mapped[int] = mapped_column(default=0, server_default="0")
+    total: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
     findings: Mapped[list["Finding"]] = relationship(cascade="all, delete-orphan")

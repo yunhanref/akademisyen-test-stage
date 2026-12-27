@@ -1,18 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   addSection,
+  clearTitle,
+  fetchAudit,
+  fetchConversion,
   fetchDocument,
   ignoreLine,
   messageOf,
   removeSection,
   restoreLine,
+  saveTextView,
   setSectionRole,
   setTitle,
+  startVerification,
+  type Conversion,
   type DocumentDetail,
+  type Finding,
   type Section,
   type TextRange,
+  type TextView,
 } from "../api/client";
-import { makeSlicer, ROLE_LABELS, sectionName } from "../text";
+import { makeSlicer, ROLE_LABELS } from "../text";
+import {
+  byImportance,
+  findingKey,
+  FindingList,
+  FindingPanel,
+  SEVERITY_LABELS,
+  SourcesPanel,
+} from "./AuditPanel";
+import { ConversionPanel, ConvertedEntry, VIEW_NAMES } from "./ConversionPanel";
 import { DocumentPanel } from "./DocumentPanel";
 import {
   AUTO,
@@ -22,6 +39,7 @@ import {
   LineEditor,
   TitleEditor,
 } from "./EditPanels";
+import { PanelTabs, type PanelTab } from "./PanelTabs";
 import { Sidebar } from "./Sidebar";
 
 /** Bölüm başlığı olabilecek satır: kısa, cümle gibi bitmiyor ve kaynakça kaydı değil. */
@@ -36,6 +54,7 @@ interface Notice {
 /** Sağ panelde o an yapılan iş. `find`: aranan bölümün türü. */
 type Mode =
   | { kind: "view" }
+  | { kind: "finding"; key: string }
   | { kind: "edit" }
   | { kind: "find"; role: string }
   | { kind: "heading"; start: number }
@@ -47,6 +66,9 @@ export function Review({ id, appName }: { id: number; appName: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<Mode>({ kind: "view" });
+  const [tab, setTab] = useState<PanelTab>("findings");
+  const [conversion, setConversion] = useState<Conversion | null>(null);
+  const [conversionError, setConversionError] = useState<string | null>(null);
   const [active, setActive] = useState<number | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const panel = useRef<HTMLElement>(null);
@@ -72,13 +94,68 @@ export function Review({ id, appName }: { id: number; appName: string }) {
   }, [id, run]);
 
   // Basılan düğme kaybolabildiği için odak yeni adımın başlığına taşınır.
-  const step = mode.kind === "heading" ? `heading-${mode.start}` : mode.kind;
+  const step =
+    mode.kind === "heading"
+      ? `heading-${mode.start}`
+      : mode.kind === "finding"
+        ? mode.key
+        : mode.kind;
+  const lastStep = useRef(step);
   useEffect(() => {
-    if (step !== "view") {
+    if (step !== lastStep.current) {
+      lastStep.current = step;
       panel.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
       panel.current?.scrollTo?.({ top: 0 });
     }
   }, [step]);
+
+  // Doğrulama sunucuda sürer; bitene kadar durumu sorulur.
+  const verifying = detail?.audit.verification?.status === "running";
+  useEffect(() => {
+    if (!verifying) return;
+    let current = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = () => {
+      timer = setTimeout(() => {
+        fetchAudit(id).then(
+          (audit) => {
+            if (!current) return;
+            setDetail((old) => old && { ...old, audit });
+            poll();
+          },
+          (reason: unknown) => {
+            if (!current) return;
+            setError(messageOf(reason));
+            poll();
+          },
+        );
+      }, 1000);
+    };
+    poll();
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [id, verifying]);
+
+  // Bulgular ve bölümler özgün metne göredir; IEEE'de numaralar değişmiş olabilir.
+  const textView =
+    mode.kind === "view" && detail?.audit.references.length ? detail.text_view : "original";
+
+  // Bölümler değişince kaynakça da değişmiş olabilir; dönüşüm yeniden istenir.
+  const sections = detail?.sections;
+  useEffect(() => {
+    setConversionError(null);
+    if (textView === "original" || !sections) return;
+    let current = true;
+    fetchConversion(id, textView).then(
+      (value) => current && setConversion(value),
+      (reason: unknown) => current && setConversionError(messageOf(reason)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [id, textView, sections]);
 
   const slice = useMemo(() => makeSlicer(detail?.text ?? ""), [detail?.text]);
 
@@ -101,8 +178,15 @@ export function Review({ id, appName }: { id: number; appName: string }) {
     );
   }
 
-  const longest = Math.max(1, ...detail.sections.map((item) => item.word_count));
-  const editing = mode.kind !== "view";
+  const { audit } = detail;
+  const selected =
+    mode.kind === "finding"
+      ? audit.findings.find((item) => findingKey(item) === mode.key)
+      : undefined;
+  // Yeniden denetimde kaybolan bulgu listeye döndürür.
+  const viewing = mode.kind === "view" || (mode.kind === "finding" && !selected);
+  const editing = !viewing && mode.kind !== "finding";
+  const ordered = byImportance(audit.findings);
   const isTitle = (range: TextRange) => range.start === detail.title_range?.start;
 
   /** Başlıkla aynı satırda başlayan paragraf ayrıca başlık olamaz. */
@@ -116,15 +200,138 @@ export function Review({ id, appName }: { id: number; appName: string }) {
     item.paragraphs.some((range) => isCandidate(item, range)),
   );
 
+  const converted = conversion?.style === textView ? conversion : null;
+
   function open(next: Mode) {
     setNotice(null);
     setError(null);
     setMode(next);
   }
 
+  /** Seçimi hemen gösterir, belgeyle birlikte saklar. */
+  function chooseView(text_view: TextView) {
+    setError(null);
+    setDetail((old) => old && { ...old, text_view });
+    saveTextView(id, text_view).catch((reason: unknown) => setError(messageOf(reason)));
+  }
+
+  function openTab(next: PanelTab) {
+    open({ kind: "view" });
+    setTab(next);
+    panel.current?.scrollTo?.({ top: 0 });
+  }
+
   function goTo(item: Section) {
     setActive(item.start);
     document.getElementById(`bolum-${item.start}`)?.scrollIntoView();
+  }
+
+  function showFinding(finding: Finding) {
+    setTab("findings");
+    open({ kind: "finding", key: findingKey(finding) });
+  }
+
+  function openFinding(finding: Finding) {
+    showFinding(finding);
+    if (finding.start !== null) scrollToMark(finding.start);
+  }
+
+  /** Görünüm özgüne dönüyorsa hedef ancak yeniden çizilince oluşur. */
+  function scrollToMark(start: number) {
+    setTimeout(() => {
+      const target = document.querySelector(`[data-start="${start}"]`);
+      target?.scrollIntoView({ block: "center" });
+    });
+  }
+
+  /** Metni atıfların seçilen stildeki hâliyle gösterir. */
+  function restyled(range: TextRange, result: Conversion) {
+    const pieces = [];
+    let position = range.start;
+    for (const item of result.citations) {
+      if (item.start < position || item.end > range.end) continue;
+      pieces.push(slice({ start: position, end: item.start }));
+      pieces.push(
+        item.converted ? (
+          <span key={item.start} className="restyled" title={`Özgün metinde: ${item.original}`}>
+            {item.text}
+          </span>
+        ) : (
+          // Not görünür: IEEE'de eski numara yeni bir kaynağın numarasıyla aynı olabilir.
+          <span key={item.start} className="not-restyled">
+            {item.original}
+            <small> (dönüştürülmedi)</small>
+          </span>
+        ),
+      );
+      position = item.end;
+    }
+    pieces.push(slice({ start: position, end: range.end }));
+    return pieces;
+  }
+
+  // Kaynakçanın sırası değiştiği için kayıtlar tek liste olarak ilk kaydın yerine konur.
+  let listed = false;
+  function renderRestyled(range: TextRange, result: Conversion) {
+    const isEntry = result.references.some(
+      (item) => item.start < range.end && item.end > range.start,
+    );
+    if (!isEntry) {
+      return (
+        <p key={range.start} data-start={range.start}>
+          {restyled(range, result)}
+        </p>
+      );
+    }
+    if (listed) return null;
+    listed = true;
+    return (
+      <div key={range.start} className="restyled-list">
+        {result.references.map((item) => (
+          <p key={item.start} data-start={item.start}>
+            <ConvertedEntry item={item} />
+          </p>
+        ))}
+      </div>
+    );
+  }
+
+  /** Metni bulguların işaretleriyle birlikte gösterir. */
+  function marked(range: TextRange) {
+    if (converted) return restyled(range, converted);
+    const findings = editing ? [] : audit.findings;
+    const pieces = [];
+    let position = range.start;
+    for (const finding of findings) {
+      const start = Math.max(finding.start ?? 0, range.start);
+      const end = Math.min(finding.end ?? 0, range.end);
+      // Aynı yerdeki ikinci bulgu yeni işaret eklemez; "Sonraki bulgu" ile görülür.
+      if (start < position || end <= start) continue;
+      const here = selected?.start === finding.start;
+      pieces.push(slice({ start: position, end: start }));
+      pieces.push(
+        <mark
+          key={start}
+          data-start={finding.start}
+          className={here ? "selected" : undefined}
+          role="button"
+          tabIndex={0}
+          aria-pressed={here}
+          title={`${SEVERITY_LABELS[finding.severity]}: ${finding.message}`}
+          onClick={() => showFinding(finding)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            showFinding(finding);
+          }}
+        >
+          {slice({ start, end })}
+        </mark>,
+      );
+      position = end;
+    }
+    pieces.push(slice({ start: position, end: range.end }));
+    return pieces;
   }
 
   /** Değişikliği kaydeder, ne olduğunu söyler ve sonraki adıma geçer. */
@@ -197,6 +404,29 @@ export function Review({ id, appName }: { id: number; appName: string }) {
     );
   };
 
+  /** Yanlış ad seçilmişse satırı bırakır; `then` satıra yeni görevini verir. */
+  const releaseTitle = (
+    range: TextRange,
+    text: string,
+    next: Mode,
+    then?: () => Promise<DocumentDetail>,
+    undoThen?: () => Promise<DocumentDetail>,
+  ) =>
+    apply(
+      async () => {
+        const cleared = await clearTitle(id);
+        return then ? then() : cleared;
+      },
+      {
+        text: `“${slice(range)}” ${text}`,
+        undo: async () => {
+          await undoThen?.();
+          return setTitle(id, detail.title);
+        },
+      },
+      next,
+    );
+
   const ignore = (range: TextRange) =>
     apply(
       () => ignoreLine(id, range.start),
@@ -226,9 +456,10 @@ export function Review({ id, appName }: { id: number; appName: string }) {
         <button
           type="button"
           className="button small"
+          aria-label={`Düzenle: ${detail.title}`}
           onClick={() => open({ kind: "title", value: detail.title, from: "edit" })}
         >
-          Adı değiştir
+          Düzenle
         </button>
       )}
     </div>
@@ -257,13 +488,20 @@ export function Review({ id, appName }: { id: number; appName: string }) {
         </div>
       );
     }
-    if (!editing || !isCandidate(item, range)) return <p key={range.start}>{text}</p>;
-    const selected =
+    if (!editing || !isCandidate(item, range)) {
+      if (converted) return renderRestyled(range, converted);
+      return (
+        <p key={range.start} data-start={range.start}>
+          {marked(range)}
+        </p>
+      );
+    }
+    const chosen =
       (mode.kind === "line" && mode.range.start === range.start) ||
       (mode.kind === "title" && mode.value === text);
     const label = mode.kind === "find" || mode.kind === "title" ? "Bu satır" : "Seç";
     return (
-      <div key={range.start} className={`line choice${selected ? " selected" : ""}`}>
+      <div key={range.start} className={`line choice${chosen ? " selected" : ""}`}>
         <span>{text}</span>
         <button
           type="button"
@@ -277,6 +515,12 @@ export function Review({ id, appName }: { id: number; appName: string }) {
       </div>
     );
   }
+
+  /** Bölüm başlığını bulgu işaretiyle birlikte gösterir. */
+  const markedHeading = (item: Section) => {
+    const end = item.start + Array.from(item.heading ?? "").length;
+    return marked({ start: item.start, end });
+  };
 
   /** "Anahtar Kelimeler: ..." gibi, metniyle aynı satırda duran başlığın uzunluğu kadar aralık */
   const inlineHeading = (item: Section): TextRange | null => {
@@ -292,30 +536,27 @@ export function Review({ id, appName }: { id: number; appName: string }) {
 
   return (
     <div className="layout">
-      <Sidebar appName={appName}>
-        <nav className="map" aria-label="Belge haritası">
-          {detail.sections.map((item) => (
-            <button
-              key={item.start}
-              type="button"
-              className={`level-${Math.min(item.level, 3)}`}
-              aria-pressed={item.start === active}
-              onClick={() => goTo(item)}
-            >
-              {sectionName(item)}
-              <span
-                className="bar"
-                style={{ width: `${Math.max(4, (item.word_count / longest) * 100)}%` }}
-              />
-            </button>
-          ))}
-        </nav>
-      </Sidebar>
+      <Sidebar appName={appName} />
       <main className="review">
         <article className="paper" lang={detail.language ?? undefined}>
-          <p className="muted" lang="tr">
-            Burada belgenin metni gösterilir, özgün biçimi değil.
-          </p>
+          {converted && textView !== "original" ? (
+            <div className="view-bar" lang="tr">
+              <span>
+                <strong>{VIEW_NAMES[textView]} görünümü.</strong> Bulgular özgün metinde işaretlenir.
+              </span>
+              <button
+                type="button"
+                className="button small"
+                onClick={() => chooseView("original")}
+              >
+                Özgün metne dön
+              </button>
+            </div>
+          ) : (
+            <p className="muted" lang="tr">
+              Burada belgenin metni gösterilir, özgün biçimi değil.
+            </p>
+          )}
           {!detail.title_range && titleRow}
           {detail.sections.map((item) => (
             <section key={item.start} id={`bolum-${item.start}`}>
@@ -328,10 +569,10 @@ export function Review({ id, appName }: { id: number; appName: string }) {
                   {inlineHeading(item) ? (
                     <p>
                       <strong>{slice(inlineHeading(item)!)}</strong>
-                      {slice(item.paragraphs[0]!)}
+                      {marked(item.paragraphs[0]!)}
                     </p>
                   ) : (
-                    <h2>{item.heading}</h2>
+                    <h2>{markedHeading(item)}</h2>
                   )}
                   {editing && (
                     <button
@@ -357,8 +598,16 @@ export function Review({ id, appName }: { id: number; appName: string }) {
         <aside
           ref={panel}
           className="evidence"
-          aria-label={editing ? "Düzenleme" : "Belge bilgileri"}
+          aria-label={editing ? "Düzenleme" : "Bulgular ve belge bilgileri"}
         >
+          {!editing && (
+            <PanelTabs
+              value={tab}
+              findingCount={audit.findings.length}
+              documentNeedsAttention={!detail.title_found || detail.warnings.length > 0}
+              onChange={openTab}
+            />
+          )}
           {error && (
             <p className="notice error" role="alert">
               {error}
@@ -387,10 +636,32 @@ export function Review({ id, appName }: { id: number; appName: string }) {
           {mode.kind === "title" && (
             <TitleEditor
               value={mode.value}
+              line={detail.title_range && slice(detail.title_range)}
               hasLines={hasLines}
               busy={busy}
               onChange={(value) => setMode({ ...mode, value })}
               onSave={(title) => void saveTitle(title, mode.from)}
+              onHeading={() => {
+                const range = detail.title_range!;
+                void releaseTitle(range, "artık belgenin adı değil. Bölümün türünü seçin.", {
+                  kind: "line",
+                  range,
+                  find: null,
+                });
+              }}
+              onText={() =>
+                void releaseTitle(detail.title_range!, "artık normal metin.", { kind: "edit" })
+              }
+              onIgnore={() => {
+                const range = detail.title_range!;
+                void releaseTitle(
+                  range,
+                  "yok sayılıyor.",
+                  { kind: "edit" },
+                  () => ignoreLine(id, range.start),
+                  () => restoreLine(id, range.start),
+                );
+              }}
               onCancel={() => open({ kind: mode.from })}
             />
           )}
@@ -417,23 +688,75 @@ export function Review({ id, appName }: { id: number; appName: string }) {
               }
             />
           )}
-          {mode.kind === "view" && (
-            <DocumentPanel
-              document={detail}
-              busy={busy}
-              run={run}
-              onEdit={() => open({ kind: "edit" })}
-              onFind={(role) => open({ kind: "find", role })}
-              onTitle={() =>
-                open({
-                  kind: "title",
-                  value: detail.title_found ? detail.title : "",
-                  from: "view",
-                })
-              }
-              onSelect={goTo}
-              onError={setError}
-            />
+          {!editing && (
+            <div id="panel-icerigi" role="tabpanel" aria-labelledby={`sekme-${tab}`}>
+              {selected && (
+                <FindingPanel
+                  finding={selected}
+                  reference={audit.references.find((item) => item.start === selected.start)}
+                  position={ordered.indexOf(selected) + 1}
+                  total={ordered.length}
+                  onBack={() => open({ kind: "view" })}
+                  onEditHeading={() => open({ kind: "edit" })}
+                  onNext={() =>
+                    openFinding(ordered[(ordered.indexOf(selected) + 1) % ordered.length]!)
+                  }
+                />
+              )}
+              {viewing && tab === "findings" && (
+                <FindingList
+                  audit={audit}
+                  onSelect={openFinding}
+                  onFindBibliography={() => open({ kind: "find", role: "references" })}
+                />
+              )}
+              {viewing && tab === "sources" && (
+                <SourcesPanel
+                  audit={audit}
+                  busy={busy}
+                  textOf={slice}
+                  onReference={(reference) => scrollToMark(reference.start)}
+                  onVerify={() =>
+                    void run(async () => ({ ...detail, audit: await startVerification(id) }))
+                  }
+                />
+              )}
+              {viewing &&
+                tab === "style" &&
+                (audit.references.length ? (
+                  <ConversionPanel
+                    view={textView}
+                    result={converted}
+                    error={conversionError}
+                    onView={chooseView}
+                    onBibliography={() => {
+                      const first = converted?.references[0];
+                      if (first) scrollToMark(first.start);
+                    }}
+                  />
+                ) : (
+                  <>
+                    <h2 tabIndex={-1}>Atıf stili</h2>
+                    <p>Kaynakça kaydı bulunamadığı için dönüştürme yapılamıyor.</p>
+                  </>
+                ))}
+              {viewing && tab === "document" && (
+                <DocumentPanel
+                  document={detail}
+                  onEdit={() => open({ kind: "edit" })}
+                  onFind={(role) => open({ kind: "find", role })}
+                  onTitle={() =>
+                    open({
+                      kind: "title",
+                      value: detail.title_found ? detail.title : "",
+                      from: "view",
+                    })
+                  }
+                  onSelect={goTo}
+                  onError={setError}
+                />
+              )}
+            </div>
           )}
         </aside>
       </main>

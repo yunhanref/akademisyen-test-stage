@@ -8,6 +8,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from ..analyzers.service import DOCX_TYPE, latest_run, refresh_audits
 from ..db import get_session
 from ..documents.blocks import UnreadableDocument
 from ..documents.docx_reader import read_docx
@@ -23,13 +24,13 @@ from ..documents.structure import (
     remove_mark,
     word_count,
 )
-from ..models import Document, DocumentFile, Segment, SegmentKind
+from ..models import AnalysisModule, Document, DocumentFile, Segment, SegmentKind, TextView
+from .audit_view import AuditView, audit_view
 
 router = APIRouter(prefix="/documents", tags=["belgeler"])
 DbSession = Annotated[Session, Depends(get_session)]
 
 MAX_FILE_SIZE = 20 * 1024 * 1024
-DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
 # SQLite saat dilimini saklamaz. Belirtilmezse tarayıcı UTC saati yerel saat sanır.
@@ -74,12 +75,15 @@ class DocumentDetail(DocumentSummary):
     page_count: int | None
     warnings: list[str]
     external_ai_consent: bool
+    text_view: TextView
     sections: list[SectionView]
+    audit: AuditView
 
 
 class DocumentUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=500)
     external_ai_consent: bool | None = None
+    text_view: TextView | None = None
 
 
 class RoleUpdate(BaseModel):
@@ -124,7 +128,7 @@ def upload_document(file: UploadFile, session: DbSession) -> DocumentDetail:
 
     text, marks = build(parsed.blocks)
     document = Document(
-        title=(parsed.title or PurePosixPath(filename).stem)[:500],
+        title=(parsed.title or _fallback_title(filename))[:500],
         filename=filename,
         media_type=media_type,
         language=detect_language(text),
@@ -135,19 +139,21 @@ def upload_document(file: UploadFile, session: DbSession) -> DocumentDetail:
         segments=make_segments(text, marks),
     )
     session.add(document)
+    session.flush()
+    refresh_audits(session, document)
     session.commit()
     return _detail(session, document)
 
 
 @router.get("/{document_id}")
 def read_document(document_id: int, session: DbSession) -> DocumentDetail:
-    return _detail(session, _get(session, document_id))
+    return _detail(session, get_document(session, document_id))
 
 
 @router.get("/{document_id}/file")
 def read_original_file(document_id: int, session: DbSession) -> Response:
     """Yüklenen dosyayı olduğu gibi döndürür. PDF tarayıcıda açılır, Word indirilir."""
-    document = _get(session, document_id)
+    document = get_document(session, document_id)
     if document.file is None:
         raise HTTPException(404, "Özgün dosya bulunamadı.")
     disposition = "inline" if document.media_type == "application/pdf" else "attachment"
@@ -164,16 +170,25 @@ def read_original_file(document_id: int, session: DbSession) -> Response:
 
 @router.patch("/{document_id}")
 def update_document(document_id: int, update: DocumentUpdate, session: DbSession) -> DocumentDetail:
-    document = _get(session, document_id)
+    document = get_document(session, document_id)
     for name, value in update.model_dump(exclude_none=True).items():
         setattr(document, name, value)
     session.commit()
     return _detail(session, document)
 
 
+@router.delete("/{document_id}/title")
+def clear_title(document_id: int, session: DbSession) -> DocumentDetail:
+    """Yanlış seçilen adı kaldırır. Metindeki satır kalır, yenisi seçilene dek dosya adı görünür."""
+    document = get_document(session, document_id)
+    document.title = _fallback_title(document.filename)
+    session.commit()
+    return _detail(session, document)
+
+
 @router.delete("/{document_id}", status_code=204)
 def delete_document(document_id: int, session: DbSession) -> None:
-    session.delete(_get(session, document_id))
+    session.delete(get_document(session, document_id))
     session.commit()
 
 
@@ -182,7 +197,7 @@ def delete_document(document_id: int, session: DbSession) -> None:
 
 @router.post("/{document_id}/sections", status_code=201)
 def add_section(document_id: int, section: NewSection, session: DbSession) -> DocumentDetail:
-    document = _get(session, document_id)
+    document = get_document(session, document_id)
     marks = _marks(session, document)
     document.ignored_lines = [s for s in document.ignored_lines if s != section.start]
     try:
@@ -196,7 +211,7 @@ def add_section(document_id: int, section: NewSection, session: DbSession) -> Do
 def change_section_role(
     document_id: int, start: int, update: RoleUpdate, session: DbSession
 ) -> DocumentDetail:
-    document = _get(session, document_id)
+    document = get_document(session, document_id)
     marks = _marks(session, document)
     _find_mark(marks, start).role = update.role
     return _replace_sections(session, document, marks)
@@ -204,7 +219,7 @@ def change_section_role(
 
 @router.delete("/{document_id}/sections/{start}")
 def remove_section(document_id: int, start: int, session: DbSession) -> DocumentDetail:
-    document = _get(session, document_id)
+    document = get_document(session, document_id)
     marks = _marks(session, document)
     remove_mark(marks, _find_mark(marks, start))
     return _replace_sections(session, document, marks)
@@ -212,7 +227,7 @@ def remove_section(document_id: int, start: int, session: DbSession) -> Document
 
 @router.put("/{document_id}/ignored/{start}")
 def ignore_line(document_id: int, start: int, session: DbSession) -> DocumentDetail:
-    document = _get(session, document_id)
+    document = get_document(session, document_id)
     marks = _marks(session, document)
     if line_range(document.text, start) is None:
         raise HTTPException(422, "Yalnızca satırın tamamı yok sayılabilir.")
@@ -224,15 +239,23 @@ def ignore_line(document_id: int, start: int, session: DbSession) -> DocumentDet
 
 @router.delete("/{document_id}/ignored/{start}")
 def restore_line(document_id: int, start: int, session: DbSession) -> DocumentDetail:
-    document = _get(session, document_id)
+    document = get_document(session, document_id)
     document.ignored_lines = [s for s in document.ignored_lines if s != start]
     return _replace_sections(session, document, _marks(session, document))
 
 
-def _get(session: Session, document_id: int) -> Document:
+def _fallback_title(filename: str) -> str:
+    return PurePosixPath(filename).stem[:500]
+
+
+def get_document(session: Session, document_id: int) -> Document:
     document = session.get(Document, document_id)
     if document is None:
         raise HTTPException(404, "Belge bulunamadı.")
+    # Başlık denetiminden önce yüklenmiş belge ilk açılışta denetlenir.
+    if latest_run(session, document_id, AnalysisModule.HEADINGS) is None:
+        refresh_audits(session, document)
+        session.commit()
     return document
 
 
@@ -266,6 +289,8 @@ def _replace_sections(
     for segment in segments:
         segment.document_id = document.id
     session.add_all(segments)
+    session.flush()
+    refresh_audits(session, document)
     session.commit()
     return _detail(session, document)
 
@@ -326,12 +351,13 @@ def _detail(session: Session, document: Document) -> DocumentDetail:
         filename=document.filename,
         created_at=document.created_at,
         title_range=title_range,
-        title_found=title_range is not None
-        or document.title != PurePosixPath(document.filename).stem[:500],
+        title_found=title_range is not None or document.title != _fallback_title(document.filename),
         text=document.text,
         language=document.language,
         page_count=document.page_count,
         warnings=document.warnings,
         external_ai_consent=document.external_ai_consent,
+        text_view=document.text_view,
         sections=views,
+        audit=audit_view(session, document),
     )

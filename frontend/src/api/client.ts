@@ -36,7 +36,80 @@ export interface DocumentDetail extends DocumentSummary {
   page_count: number | null;
   warnings: string[];
   external_ai_consent: boolean;
+  text_view: TextView;
   sections: Section[];
+  audit: Audit;
+}
+
+export type VerificationStatus = "verified" | "mismatch" | "not_found" | "unchecked";
+export type CitationStyle = "apa" | "ieee";
+/** Metnin ekranda gösterildiği biçim. Kayıtlı metin her zaman özgündür. */
+export type TextView = "original" | CitationStyle;
+
+interface SourceValue {
+  field: string;
+  label: string;
+  source: string;
+}
+
+/** Künyenin veri kaynağındaki kayıtla karşılaştırması; doğrulanmadıysa boş nesnedir. */
+export interface VerificationResult {
+  note?: string;
+  differences?: (SourceValue & { document: string })[];
+  /** Belgede eksik, kaynakta var */
+  additions?: SourceValue[];
+  source?: string | null;
+  url?: string | null;
+  retracted?: boolean;
+  retraction_notice?: string | null;
+}
+
+export interface Reference extends TextRange {
+  id: number;
+  label: string;
+  missing: string[];
+  cited: number;
+  status: VerificationStatus;
+  verification: VerificationResult;
+}
+
+export interface Finding {
+  id: number;
+  code: string;
+  severity: "high" | "medium" | "low" | "info";
+  method: "deterministic" | "data_source" | "ai_interpretation";
+  message: string;
+  suggestion: string | null;
+  evidence: VerificationResult & { scope?: string; records?: string[] };
+  start: number | null;
+  end: number | null;
+}
+
+export interface Audit {
+  has_bibliography: boolean;
+  citations: (TextRange & { references: number[] })[];
+  references: Reference[];
+  findings: Finding[];
+  verification: {
+    status: "pending" | "running" | "completed" | "failed";
+    done: number;
+    total: number;
+    error: string | null;
+  } | null;
+}
+
+/** `start` ve `end` özgün kaydın yeridir. */
+export interface ConvertedReference extends TextRange {
+  number: number | null;
+  parts: { text: string; italic: boolean }[];
+  missing: string[];
+  converted: boolean;
+}
+
+export interface Conversion {
+  style: CitationStyle;
+  references: ConvertedReference[];
+  citations: (TextRange & { original: string; text: string; converted: boolean })[];
 }
 
 /** Sunucunun kullanıcı için yazdığı açıklamayı taşır. */
@@ -82,6 +155,12 @@ export const fetchDocuments = () => request<DocumentSummary[]>("/documents");
 export const fetchDocument = (id: number) => request<DocumentDetail>(`/documents/${id}`);
 export const deleteDocument = (id: number) => request<void>(`/documents/${id}`, "DELETE");
 
+export const fetchAudit = (id: number) => request<Audit>(`/documents/${id}/audit`);
+export const startVerification = (id: number) =>
+  request<Audit>(`/documents/${id}/verification`, "POST");
+export const fetchConversion = (id: number, style: CitationStyle) =>
+  request<Conversion>(`/documents/${id}/conversion?style=${style}`);
+
 export function uploadDocument(file: File) {
   const form = new FormData();
   form.append("file", file);
@@ -97,8 +176,12 @@ export const ignoreLine = (id: number, start: number) =>
 export const restoreLine = (id: number, start: number) =>
   request<DocumentDetail>(`/documents/${id}/ignored/${start}`, "DELETE");
 
-export const setConsent = (id: number, external_ai_consent: boolean) =>
-  request<DocumentDetail>(`/documents/${id}`, "PATCH", { external_ai_consent });
+/** Satır metinde kalır; yeni ad seçilene dek dosya adı gösterilir. */
+export const clearTitle = (id: number) =>
+  request<DocumentDetail>(`/documents/${id}/title`, "DELETE");
+
+export const saveTextView = (id: number, text_view: TextView) =>
+  request<DocumentDetail>(`/documents/${id}`, "PATCH", { text_view });
 
 /** `role` boşsa türü, `level` boşsa düzeyi sunucu başlıktan çıkarır. */
 export const addSection = (
