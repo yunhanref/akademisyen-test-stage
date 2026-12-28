@@ -12,7 +12,7 @@ from .enums import (
     TextView,
     VerificationStatus,
 )
-from .institution import InstitutionProfile, Rule
+from .institution import Guide, InstitutionProfile, Rule
 
 __all__ = [
     "AiAnswer",
@@ -23,6 +23,7 @@ __all__ = [
     "DocumentFile",
     "Finding",
     "FindingMethod",
+    "Guide",
     "InTextCitation",
     "InstitutionProfile",
     "Reference",

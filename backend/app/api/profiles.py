@@ -142,7 +142,7 @@ def create_profile(new: NewProfile, session: DbSession) -> ProfileDetail:
     name, description = new.name.strip(), new.description
     rules: list[Rule] = []
     if new.copy_of is not None:
-        source = _profile(session, new.copy_of)
+        source = get_profile(session, new.copy_of)
         name = name or _free_name(session, f"{source.name[:180]} (kopya)")
         description = description or source.description
         rules = [
@@ -165,12 +165,12 @@ def create_profile(new: NewProfile, session: DbSession) -> ProfileDetail:
 
 @router.get("/profiles/{profile_id}")
 def read_profile(profile_id: int, session: DbSession) -> ProfileDetail:
-    return _detail(_profile(session, profile_id))
+    return _detail(get_profile(session, profile_id))
 
 
 @router.put("/profiles/{profile_id}")
 def rename_profile(profile_id: int, new: ProfileInput, session: DbSession) -> ProfileDetail:
-    profile = _profile(session, profile_id)
+    profile = get_profile(session, profile_id)
     name = new.name.strip()
     _check_name(session, name, except_id=profile_id)
     profile.name, profile.description = name, new.description
@@ -180,7 +180,7 @@ def rename_profile(profile_id: int, new: ProfileInput, session: DbSession) -> Pr
 
 @router.delete("/profiles/{profile_id}", status_code=204)
 def delete_profile(profile_id: int, session: DbSession) -> None:
-    profile = _profile(session, profile_id)
+    profile = get_profile(session, profile_id)
     forget_rule_results(session, profile_id)
     session.execute(
         update(Document).where(Document.profile_id == profile_id).values(profile_id=None)
@@ -194,25 +194,25 @@ def delete_profile(profile_id: int, session: DbSession) -> None:
 
 @router.post("/profiles/{profile_id}/rules", status_code=201)
 def add_rule(profile_id: int, new: RuleInput, session: DbSession) -> ProfileDetail:
-    profile = _profile(session, profile_id)
-    profile.rules.append(_make_rule(new))
-    return _save_rules(session, profile)
+    profile = get_profile(session, profile_id)
+    profile.rules.append(make_rule(new))
+    return save_rules(session, profile)
 
 
 @router.put("/profiles/{profile_id}/rules/{rule_id}")
 def change_rule(profile_id: int, rule_id: int, new: RuleInput, session: DbSession) -> ProfileDetail:
-    profile = _profile(session, profile_id)
-    rule, changed = _rule(profile, rule_id), _make_rule(new)
+    profile = get_profile(session, profile_id)
+    rule, changed = _rule(profile, rule_id), make_rule(new)
     for column in _RULE_COLUMNS:
         setattr(rule, column, getattr(changed, column))
-    return _save_rules(session, profile)
+    return save_rules(session, profile)
 
 
 @router.delete("/profiles/{profile_id}/rules/{rule_id}")
 def delete_rule(profile_id: int, rule_id: int, session: DbSession) -> ProfileDetail:
-    profile = _profile(session, profile_id)
+    profile = get_profile(session, profile_id)
     profile.rules.remove(_rule(profile, rule_id))
-    return _save_rules(session, profile)
+    return save_rules(session, profile)
 
 
 # --- Belge ----------------------------------------------------------------------------------
@@ -223,7 +223,7 @@ def choose_profile(document_id: int, choice: ProfileChoice, session: DbSession) 
     """Belgenin hangi kurumun kurallarıyla denetleneceğini seçer."""
     document = get_document(session, document_id)
     if choice.profile_id is not None:
-        _profile(session, choice.profile_id)
+        get_profile(session, choice.profile_id)
     document.profile_id = choice.profile_id
     refresh_rules(session, document)
     session.commit()
@@ -237,7 +237,7 @@ def read_report(document_id: int, session: DbSession, profile_id: int | None = N
     wanted = profile_id if profile_id is not None else document.profile_id
     if wanted is None:
         raise HTTPException(422, "Önce bir kurum seçin.")
-    profile = _profile(session, wanted)
+    profile = get_profile(session, wanted)
     results = [
         _result(rule, outcome)
         for rule, _, outcome in check_rules(rule_context(session, document), profile)
@@ -257,7 +257,7 @@ def read_report(document_id: int, session: DbSession, profile_id: int | None = N
 def test_rule(document_id: int, new: RuleInput, session: DbSession) -> RuleResult:
     """Kuralı kaydetmeden belgede dener."""
     document = get_document(session, document_id)
-    rule = _make_rule(new)
+    rule = make_rule(new)
     parsed = parse_rule(RuleType(rule.rule_type), rule.params, rule.scope)
     outcome = parsed.check(rule_context(session, document), rule.scope)
     return _result(rule, outcome)
@@ -276,7 +276,7 @@ _RULE_COLUMNS = (
 )
 
 
-def _profile(session: Session, profile_id: int) -> InstitutionProfile:
+def get_profile(session: Session, profile_id: int) -> InstitutionProfile:
     profile = session.get(InstitutionProfile, profile_id)
     if profile is None:
         raise HTTPException(404, "Kurum profili bulunamadı.")
@@ -290,7 +290,7 @@ def _rule(profile: InstitutionProfile, rule_id: int) -> Rule:
     return rule
 
 
-def _make_rule(new: RuleInput) -> Rule:
+def make_rule(new: RuleInput) -> Rule:
     try:
         parsed = parse_rule(new.rule_type, new.params, new.scope)
     except ValueError as error:
@@ -306,7 +306,7 @@ def _make_rule(new: RuleInput) -> Rule:
     )
 
 
-def _save_rules(session: Session, profile: InstitutionProfile) -> ProfileDetail:
+def save_rules(session: Session, profile: InstitutionProfile) -> ProfileDetail:
     # Bu profili kullanan belgeler bir sonraki açılışta yeniden denetlenir.
     forget_rule_results(session, profile.id)
     session.commit()

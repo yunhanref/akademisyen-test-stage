@@ -358,3 +358,67 @@ export const previewAiTask = (id: number, key: AiTaskKey, section: number) =>
 /** Pencerede onaylanan metni Gemini'ye gönderir. */
 export const sendAiTask = (id: number, key: AiTaskKey, section: number, fingerprint: string) =>
   request<AiTask>(`/documents/${id}/ai-tasks/${key}?section=${section}`, "POST", { fingerprint });
+
+/** Henüz yanıtı olmayan tek istek: hazır soru (`task`, `section`) veya kurum kuralı (`rule_id`) */
+export interface GeneralItem {
+  task: AiTaskKey | null;
+  section: number | null;
+  rule_id: number | null;
+  question: string;
+  label: string;
+  text: string;
+  word_count: number;
+  fingerprint: string;
+}
+
+/** Dışarı hiçbir şey göndermez. */
+export const previewGeneral = (id: number) =>
+  request<{ configured: boolean; items: GeneralItem[] }>(`/documents/${id}/ai-general`);
+
+// --- Yazım kılavuzu ----------------------------------------------------------
+
+export interface GuideDraft {
+  id: number;
+  rule: RuleInput;
+  description: string;
+  quote: string;
+  page: number | null;
+  /** Dayanak cümle kılavuzda aynen bulundu */
+  found: boolean;
+  /** Dayanak cümlede geçmeyen sayılar */
+  unsupported: string[];
+  /** Kurumda aynı konuda zaten bulunan kural */
+  existing: string | null;
+  duplicate: boolean;
+}
+
+export interface Guide {
+  filename: string;
+  page_count: number | null;
+  word_count: number;
+  /** Kural çıkarma henüz yapılmadıysa boştur. */
+  drafts: GuideDraft[] | null;
+  skipped: number;
+}
+
+export const fetchGuide = (profileId: number) =>
+  request<Guide | null>(`/profiles/${profileId}/guide`);
+export function uploadGuide(profileId: number, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return request<Guide>(`/profiles/${profileId}/guide`, "POST", form);
+}
+export const deleteGuide = (profileId: number) =>
+  request<void>(`/profiles/${profileId}/guide`, "DELETE");
+/** Dışarı hiçbir şey göndermez. */
+export const previewGuide = (profileId: number) =>
+  request<AiPreview>(`/profiles/${profileId}/guide/rules`);
+/** Pencerede onaylanan kılavuzu Gemini'ye gönderir. Yalnızca taslak üretir. */
+export const extractRules = (profileId: number, fingerprint: string) =>
+  request<Guide>(`/profiles/${profileId}/guide/rules`, "POST", { fingerprint });
+export const acceptDrafts = (profileId: number, drafts: { id: number; rule: RuleInput }[]) =>
+  request<{ profile: Profile; guide: Guide }>(`/profiles/${profileId}/guide/accept`, "POST", {
+    drafts,
+  });
+export const rejectDraft = (profileId: number, draftId: number) =>
+  request<Guide>(`/profiles/${profileId}/guide/drafts/${draftId}`, "DELETE");

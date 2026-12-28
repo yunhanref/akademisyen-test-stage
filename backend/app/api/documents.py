@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Annotated
@@ -11,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..analyzers.rules import required_sections
 from ..analyzers.service import DOCX_TYPE, latest_run, refresh_audits, refresh_rules
 from ..db import get_session
-from ..documents.blocks import UnreadableDocument
+from ..documents.blocks import ParsedFile, UnreadableDocument
 from ..documents.docx_reader import read_docx
 from ..documents.headings import SectionRole
 from ..documents.pdf_reader import read_pdf
@@ -125,8 +126,16 @@ def list_documents(session: DbSession) -> list[DocumentSummary]:
     return [DocumentSummary.model_validate(row) for row in rows]
 
 
-@router.post("", status_code=201)
-def upload_document(file: UploadFile, session: DbSession) -> DocumentDetail:
+@dataclass
+class ReadUpload:
+    filename: str
+    media_type: str
+    content: bytes
+    parsed: ParsedFile
+
+
+def read_upload(file: UploadFile) -> ReadUpload:
+    """Yüklenen Word veya PDF dosyasını okur; okunamıyorsa nedenini söyler."""
     # Tarayıcı bazen dosya yolunu da gönderir; yalnızca ad saklanır.
     filename = PurePosixPath(PureWindowsPath(file.filename or "belge").name).name[-255:]
     data = file.file.read(MAX_FILE_SIZE + 1)
@@ -144,17 +153,23 @@ def upload_document(file: UploadFile, session: DbSession) -> DocumentDetail:
         parsed = reader(data)
     except UnreadableDocument as error:
         raise HTTPException(422, str(error)) from error
+    return ReadUpload(filename, media_type, data, parsed)
 
+
+@router.post("", status_code=201)
+def upload_document(file: UploadFile, session: DbSession) -> DocumentDetail:
+    upload = read_upload(file)
+    parsed = upload.parsed
     text, marks = build(parsed.blocks)
     document = Document(
-        title=(parsed.title or _fallback_title(filename))[:500],
-        filename=filename,
-        media_type=media_type,
+        title=(parsed.title or _fallback_title(upload.filename))[:500],
+        filename=upload.filename,
+        media_type=upload.media_type,
         language=detect_language(text),
         text=text,
         page_count=parsed.page_count,
         warnings=parsed.warnings,
-        file=DocumentFile(content=data),
+        file=DocumentFile(content=upload.content),
         segments=make_segments(text, marks),
     )
     session.add(document)

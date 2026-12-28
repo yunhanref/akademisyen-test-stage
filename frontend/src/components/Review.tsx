@@ -915,6 +915,7 @@ export function Review({
                   ruleFocus={ruleFocus}
                   onRuleFocus={showPlace}
                   onDocument={setDetail}
+                  onAudit={(audit) => setDetail((old) => old && { ...old, audit })}
                 />
               )}
               {viewing && tab === "document" && (

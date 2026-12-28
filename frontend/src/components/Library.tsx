@@ -1,6 +1,7 @@
-import { CircleAlert, Upload } from "lucide-react";
+import { CircleAlert, Trash2, Upload } from "lucide-react";
 import { useState, type DragEvent } from "react";
 import { messageOf, uploadDocument, type DocumentSummary, type SystemStatus } from "../api/client";
+import { RemoveDialog } from "./RemoveDialog";
 import { Sidebar } from "./Sidebar";
 
 const dateFormat = new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeStyle: "short" });
@@ -8,13 +9,18 @@ const dateFormat = new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeSty
 export function Library({
   status,
   documents,
+  onRemoved,
 }: {
   status: SystemStatus;
   documents: DocumentSummary[];
+  /** Belge silindi; liste yenilenmeli. */
+  onRemoved: (id: number) => void;
 }) {
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  const [removing, setRemoving] = useState<DocumentSummary | null>(null);
+  const [removed, setRemoved] = useState<string | null>(null);
 
   async function upload(file: File | undefined) {
     if (!file || uploading) return;
@@ -88,21 +94,52 @@ export function Library({
           </p>
         )}
 
+        <div role="status">
+          {removed && (
+            <p className="notice done page-notice">
+              <span>“{removed}” kaldırıldı.</span>
+            </p>
+          )}
+        </div>
+
         {documents.length === 0 ? (
           <p className="muted">Henüz belge yok.</p>
         ) : (
           <ul className="document-list">
             {documents.map((item) => (
-              <li key={item.id}>
+              <li key={item.id} className="document-row">
                 <a href={`#/belge/${item.id}`}>
                   <strong>{item.title}</strong>
                   <span className="muted">
                     {item.filename} · {dateFormat.format(new Date(item.created_at))}
                   </span>
                 </a>
+                <button
+                  type="button"
+                  className="button small danger"
+                  aria-label={`Kaldır: ${item.title}`}
+                  onClick={() => {
+                    setRemoved(null);
+                    setRemoving(item);
+                  }}
+                >
+                  <Trash2 size={16} aria-hidden /> Kaldır
+                </button>
               </li>
             ))}
           </ul>
+        )}
+        {removing && (
+          <RemoveDialog
+            key={removing.id}
+            document={removing}
+            onRemoved={() => {
+              setRemoved(removing.title);
+              setRemoving(null);
+              onRemoved(removing.id);
+            }}
+            onClose={() => setRemoving(null)}
+          />
         )}
       </main>
     </div>

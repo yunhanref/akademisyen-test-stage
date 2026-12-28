@@ -22,7 +22,7 @@ from ..analyzers.rules import (
 from ..analyzers.service import refresh_rules, rule_context
 from ..documents.headings import ROLE_LABELS, SectionRole, strip_number
 from ..documents.structure import word_count
-from ..models import AiAnswer, Rule, Segment
+from ..models import AiAnswer, InstitutionProfile, Rule, Segment
 from .documents import DbSession, DocumentDetail, document_detail, get_document
 
 router = APIRouter(tags=["yapay zekâ"])
@@ -69,7 +69,7 @@ def preview_ai_rule(
     """Hiçbir şey göndermez."""
     rule, parsed, text = _load(session, document_id, rule_id)
     key = fingerprint(parsed.instruction, text)
-    return _preview(request, ROLE_LABELS[rule.scope], parsed.instruction, text, key)
+    return make_preview(request, ROLE_LABELS[rule.scope], parsed.instruction, text, key)
 
 
 @router.post("/documents/{document_id}/ai-rules/{rule_id}")
@@ -79,7 +79,7 @@ def send_ai_rule(
     """Kullanıcının pencerede gördüğü metni gönderir ve sonucu saklar."""
     _, parsed, text = _load(session, document_id, rule_id)
     key = fingerprint(parsed.instruction, text)
-    _check_approval(approval, key)
+    check_approval(approval, key)
     message = user_message(parsed.instruction, text)
     _ask(session, document_id, key, request, SYSTEM, message, RuleAnswer)
     document = get_document(session, document_id)
@@ -142,7 +142,7 @@ def preview_task(
     context = rule_context(session, get_document(session, document_id))
     source = _source(context, key, section)
     mark = _task_fingerprint(key, source.text)
-    return _preview(request, source.label, TASKS[key].question, source.text, mark)
+    return make_preview(request, source.label, TASKS[key].question, source.text, mark)
 
 
 @router.post("/documents/{document_id}/ai-tasks/{key}")
@@ -157,7 +157,7 @@ def send_task(
     """Kullanıcının pencerede gördüğü metni gönderir ve sonucu saklar."""
     source = _source(rule_context(session, get_document(session, document_id)), key, section)
     mark = _task_fingerprint(key, source.text)
-    _check_approval(approval, mark)
+    check_approval(approval, mark)
     message = task_message(source.text)
     _ask(session, document_id, mark, request, TASKS[key].system, message, TaskAnswer)
     session.commit()
@@ -238,10 +238,79 @@ def _item_view(context: RuleContext, source: _Source, item: TaskItem) -> TaskIte
     return TaskItemView(title=item.title, status=item.status, note=item.note, place=place)
 
 
+# --- Genel denetim --------------------------------------------------------------------------
+
+
+class GeneralItem(BaseModel):
+    """Tek istek. Dolu olan alana göre hazır soru veya kurum kuralı olarak gönderilir."""
+
+    task: str | None = None
+    section: int | None = None
+    rule_id: int | None = None
+    question: str
+    label: str
+    text: str
+    word_count: int
+    fingerprint: str
+
+
+class GeneralPreview(BaseModel):
+    configured: bool
+    items: list[GeneralItem]
+
+
+@router.get("/documents/{document_id}/ai-general")
+def preview_general(document_id: int, request: Request, session: DbSession) -> GeneralPreview:
+    """Henüz yanıtı olmayan bütün sorular. Hiçbir şey göndermez; her soru kendi adresine gider."""
+    document = get_document(session, document_id)
+    context = rule_context(session, document)
+    items = []
+    for key, task in TASKS.items():
+        covered: set[tuple[int, int]] = set()
+        for source in _sources(context, key):
+            # Alt bölümler üst bölümle birlikte gider; aynı metin iki kez gönderilmez.
+            if covered.issuperset(source.ranges) or len(source.text) > MAX_CHARACTERS:
+                continue
+            covered.update(source.ranges)
+            mark = _task_fingerprint(key, source.text)
+            if mark not in context.ai_answers:
+                items.append(
+                    GeneralItem(
+                        task=key,
+                        section=source.section,
+                        question=task.question,
+                        label=source.label,
+                        text=source.text,
+                        word_count=word_count(source.text),
+                        fingerprint=mark,
+                    )
+                )
+    profile = document.profile_id and session.get(InstitutionProfile, document.profile_id)
+    for rule in sorted(profile.rules, key=lambda rule: rule.id) if profile else []:
+        parsed = parse_rule(RuleType(rule.rule_type), rule.params, rule.scope)
+        if not rule.is_active or not isinstance(parsed, AiCheck):
+            continue
+        text = parsed.text(context, rule.scope)
+        mark = fingerprint(parsed.instruction, text)
+        if text and len(text) <= MAX_CHARACTERS and mark not in context.ai_answers:
+            items.append(
+                GeneralItem(
+                    rule_id=rule.id,
+                    question=parsed.instruction,
+                    label=ROLE_LABELS[rule.scope],
+                    text=text,
+                    word_count=word_count(text),
+                    fingerprint=mark,
+                )
+            )
+    client = request.app.state.make_ai_client()
+    return GeneralPreview(configured=client.configured, items=items)
+
+
 # --- Ortak ----------------------------------------------------------------------------------
 
 
-def _preview(request: Request, section: str, question: str, text: str, key: str) -> AiPreview:
+def make_preview(request: Request, section: str, question: str, text: str, key: str) -> AiPreview:
     client = request.app.state.make_ai_client()
     return AiPreview(
         provider=PROVIDER,
@@ -255,7 +324,7 @@ def _preview(request: Request, section: str, question: str, text: str, key: str)
     )
 
 
-def _check_approval(approval: AiApproval, key: str) -> None:
+def check_approval(approval: AiApproval, key: str) -> None:
     if approval.fingerprint != key:
         raise HTTPException(409, "Metin veya kural bu sırada değişti. Pencereyi yeniden açın.")
 

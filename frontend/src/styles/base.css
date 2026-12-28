@@ -255,6 +255,25 @@ textarea {
   text-decoration: none;
 }
 
+.document-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.document-row a {
+  flex: 1;
+  min-width: 0;
+}
+
+.document-row .button {
+  flex: none;
+}
+
+.remove-text {
+  overflow-wrap: anywhere;
+}
+
 .document-list a:hover strong {
   text-decoration: underline;
 }
@@ -1126,6 +1145,11 @@ ul.card > li + li {
   overflow-y: auto;
 }
 
+/* Kartın içinde açılınca .card > :last-child alt boşluğu sıfırlar, pencere aşağı kayar. */
+.ai-dialog[open] {
+  margin: auto;
+}
+
 .ai-dialog::backdrop {
   background: var(--color-backdrop);
 }
@@ -1173,6 +1197,106 @@ ul.card > li + li {
 
 .ai-dialog .button.primary:disabled {
   cursor: not-allowed;
+}
+
+.general-items {
+  max-height: 16rem;
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--color-border);
+  list-style: none;
+  overflow-y: auto;
+}
+
+.general-items li {
+  padding: 0.5rem 0;
+}
+
+.general-items li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+/* Kılavuzdan çıkarılan kural taslakları */
+.guide .visually-hidden:focus-visible + .button {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.guide-file {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.guide-file svg {
+  flex: none;
+}
+
+.guide-file .muted {
+  display: block;
+}
+
+.guide-actions {
+  margin-top: var(--space-3);
+}
+
+.guide-drafts {
+  margin: var(--space-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-drafts > li {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.guide-drafts > li + li {
+  margin-top: var(--space-1);
+}
+
+.guide-drafts > li.chosen {
+  border-color: var(--color-ok);
+  background: var(--color-ok-soft);
+}
+
+.guide-drafts > li > label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.guide-drafts > li > label input {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--color-ok);
+}
+
+.guide-drafts blockquote {
+  margin: var(--space-1) 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--color-accent);
+}
+
+.guide-warning {
+  display: flex;
+  gap: 0.5rem;
+  margin: var(--space-1) 0;
+  color: var(--color-danger);
+}
+
+.guide-warning svg {
+  flex: none;
+  margin-top: 0.15em;
+}
+
+.guide-drafts .actions {
+  margin-top: var(--space-1);
 }
 
 .ai-dialog summary {

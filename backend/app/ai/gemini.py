@@ -37,7 +37,9 @@ class GeminiClient:
     def configured(self) -> bool:
         return bool(self._key)
 
-    def ask[Answer: BaseModel](self, system: str, text: str, answer: type[Answer]) -> Answer:
+    def ask[Answer: BaseModel](
+        self, system: str, text: str, answer: type[Answer], seconds: float = 60
+    ) -> Answer:
         if not self._key:
             raise AiUnavailable(
                 "Gemini anahtarı tanımlı değil. Anahtarı .env dosyasına ekleyip uygulamayı "
@@ -56,7 +58,8 @@ class GeminiClient:
                     "mime_type": "application/json",
                     "schema": answer.model_json_schema(),
                 },
-            }
+            },
+            seconds,
         )
         try:
             if body["status"] != "completed":
@@ -72,10 +75,10 @@ class GeminiClient:
         except (KeyError, TypeError, ValidationError) as error:
             raise AiUnavailable("Gemini'nin yanıtı okunamadı. Yeniden deneyin.") from error
 
-    def _send(self, request: dict) -> dict:
+    def _send(self, request: dict, seconds: float) -> dict:
         headers = {"x-goog-api-key": self._key, "Api-Revision": _REVISION}
         with httpx.Client(
-            timeout=httpx.Timeout(60, connect=10), headers=headers, transport=self._transport
+            timeout=httpx.Timeout(seconds, connect=10), headers=headers, transport=self._transport
         ) as http:
             try:
                 response = http.post(_URL, json=request)
@@ -99,7 +102,9 @@ class GeminiClient:
                 "durumunu kontrol edin."
             )
         if response.status_code >= 500:
-            raise AiUnavailable("Gemini şu an yanıt vermiyor. Biraz sonra yeniden deneyin.")
+            raise AiUnavailable(
+                "Google'ın sunucuları şu an çok yoğun. Yarım dakika sonra yeniden deneyin."
+            )
         if response.status_code != 200:
             raise AiUnavailable(
                 f"Gemini isteği kabul etmedi (hata {response.status_code}). Anahtarı ve model "

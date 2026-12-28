@@ -132,7 +132,15 @@ export function App({ retryDelays = RETRY_DELAYS }: { retryDelays?: number[] }) 
         />
       );
     case "library":
-      return <Library status={status} documents={documents} />;
+      return (
+        <Library
+          status={status}
+          documents={documents}
+          onRemoved={(id) =>
+            setState({ ...state, documents: documents.filter((item) => item.id !== id) })
+          }
+        />
+      );
     default:
       return <Home appName={appName} documents={documents} />;
   }

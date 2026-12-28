@@ -138,7 +138,7 @@ def _fail(request):
         (lambda _: httpx.Response(429), "sınırı doldu"),
         (lambda _: httpx.Response(403), "kabul edilmedi"),
         (lambda _: httpx.Response(400), "hata 400"),
-        (lambda _: httpx.Response(503), "yanıt vermiyor"),
+        (lambda _: httpx.Response(503), "çok yoğun"),
         (lambda _: httpx.Response(200, text="bozuk"), "okunamadı"),
         (lambda _: httpx.Response(200, json={"status": "completed", "steps": []}), "okunamadı"),
         (lambda _: httpx.Response(200, json={"status": "incomplete"}), "tamamlayamadı"),

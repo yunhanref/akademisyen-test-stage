@@ -1015,3 +1015,157 @@ test("site ana menüyle açılır, uygulamanın adı ana menüye götürür", as
   const brand = document.querySelector(".brand")!;
   expect([brand.getAttribute("href"), brand.getAttribute("aria-current")]).toEqual(["#/", "page"]);
 });
+
+/** jsdom pencereyi kendisi açıp kapatmaz. */
+function allowDialogs() {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
+}
+const consent = () => fireEvent.click(screen.getByRole("checkbox", { name: /kabul ediyorum/ }));
+
+test("kılavuzdan çıkan taslak yalnızca seçilince kural olur", async () => {
+  allowDialogs();
+  window.location.hash = "#/kurumlar/5";
+  const { id: _id, description, ...draftRule } = lengthRule;
+  const sound = {
+    id: 1,
+    rule: { ...draftRule, name: "" },
+    description,
+    quote: "Özet 400 kelimeyi geçmemelidir.",
+    page: 9,
+    found: true,
+    unsupported: [],
+    existing: null,
+    duplicate: false,
+  };
+  const doubtful = { ...sound, id: 2, description: "Kaynakça: en az 10 kaynak", found: false };
+  const guide = { filename: "kilavuz.pdf", page_count: 40, word_count: 9000, skipped: 0 };
+  const mock = ruleServer((url, init) => {
+    const base = "/api/profiles/5/guide";
+    if (url === base) {
+      return init.method === "POST"
+        ? Response.json({ ...guide, drafts: null }, { status: 201 })
+        : Response.json(null);
+    }
+    if (url === `${base}/rules`) {
+      return init.method === "POST"
+        ? Response.json({ ...guide, drafts: [sound, doubtful] })
+        : Response.json({
+            configured: true,
+            section: "Kılavuzun tamamı",
+            instruction: "Hangi kurallar?",
+            text: "Kılavuz metni.",
+            word_count: 9000,
+            fingerprint: "iz",
+          });
+    }
+    if (url === `${base}/accept`) {
+      return Response.json({
+        profile: { ...profile, rules: [lengthRule] },
+        guide: { ...guide, drafts: [doubtful] },
+      });
+    }
+    return undefined;
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Kılavuzdan çıkar" }));
+  fireEvent.change(await screen.findByLabelText("Kılavuz seç"), {
+    target: { files: [new File(["x"], "kilavuz.pdf")] },
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Kuralları çıkar" }));
+  await screen.findByText("Kılavuz metni.");
+  consent();
+  click("Gönder");
+
+  expect(await screen.findByText("2 kural taslağı")).toBeTruthy();
+  expect(screen.getByText(/kılavuzda aynen bulunamadı/)).toBeTruthy();
+  // Hiçbir taslak kendiliğinden seçili gelmez.
+  const boxes = () => screen.getAllByRole("checkbox") as HTMLInputElement[];
+  expect(boxes().map((box) => box.checked)).toEqual([false, false]);
+  click("Uyarısı olmayan 1 taslağı seç");
+  expect(boxes().map((box) => box.checked)).toEqual([true, false]);
+  click("Seçilen 1 kuralı ekle");
+  expect(await screen.findByText("Kural eklendi.")).toBeTruthy();
+  const [, init] = mock.mock.calls.find(([url]) => url.endsWith("/accept"))!;
+  expect(JSON.parse(String(init!.body))).toEqual({ drafts: [{ id: 1, rule: sound.rule }] });
+});
+
+test("genel denetim tek onayla hepsini sırayla sorar, kesilirse kaldığı yerden sürer", async () => {
+  allowDialogs();
+  window.location.hash = "#/belge/1";
+  const item = (task: string | null, rule_id: number | null) => ({
+    task,
+    section: task && 0,
+    rule_id,
+    question: `${task ?? "kural"}?`,
+    label: "Özet",
+    text: `Gidecek ${task ?? "kural"} metni.`,
+    word_count: 3,
+    fingerprint: `iz-${task ?? rule_id}`,
+  });
+  let failures = 1;
+  const mock = ruleServer((url, init) => {
+    if (url === "/api/documents/1") return Response.json(detail);
+    if (url.endsWith("/ai-tasks")) return Response.json([]);
+    if (url.endsWith("/ai-general")) {
+      return Response.json({ configured: true, items: [item("abstract", null), item(null, 12)] });
+    }
+    if (init.method !== "POST") return undefined;
+    if (url.includes("/ai-tasks/abstract")) {
+      return Response.json({ key: "abstract", question: "", options: [] });
+    }
+    return failures-- > 0
+      ? Response.json({ detail: "Sınır doldu." }, { status: 502 })
+      : Response.json(detail);
+  });
+  const posts = () => mock.mock.calls.filter(([, init]) => init?.method === "POST").map(([u]) => u);
+  render(<App />);
+  await openTab("Yapay zekâ");
+  click("Genel denetimi başlat");
+  expect(await screen.findByText("Gidecek kural metni.")).toBeTruthy();
+  const send = screen.getByRole("button", { name: "Gönder" });
+  fireEvent.click(send);
+  expect(posts()).toEqual([]);
+  consent();
+  fireEvent.click(send);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "2 sorudan 1 tanesi yanıtlandı. Sınır doldu.",
+  );
+  click("Gönder");
+  expect(await screen.findByText(/Sorular yanıtlandı/)).toBeTruthy();
+  expect(document.querySelector("dialog")).toBeNull();
+  const rule = "/api/documents/1/ai-rules/12";
+  expect(posts()).toEqual(["/api/documents/1/ai-tasks/abstract?section=0", rule, rule]);
+});
+
+test("belgeyi listeden ancak onaydan sonra kaldırır", async () => {
+  allowDialogs();
+  let failures = 1;
+  const mock = server((_url, init) => {
+    if (init.method !== "DELETE") return undefined;
+    return failures-- > 0
+      ? Response.json({ detail: "Silinemedi." }, { status: 500 })
+      : new Response(null, { status: 204 });
+  });
+  const deleted = () => mock.mock.calls.filter(([, init]) => init?.method === "DELETE");
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Kaldır: Çalışma" }));
+  click("İptal");
+  await waitFor(() => expect(document.querySelector("dialog")).toBeNull());
+  expect(deleted()).toHaveLength(0);
+
+  click("Kaldır: Çalışma");
+  click("Devam et");
+  expect((await screen.findByRole("alert")).textContent).toBe("Silinemedi.");
+  expect(screen.getByRole("link", { name: /Çalışma/ })).toBeTruthy();
+  click("Devam et");
+  expect(await screen.findByText("“Çalışma” kaldırıldı.")).toBeTruthy();
+  expect(screen.getByText("Henüz belge yok.")).toBeTruthy();
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(deleted().map(([url]) => url)).toEqual(["/api/documents/1", "/api/documents/1"]);
+});

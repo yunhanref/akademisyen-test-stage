@@ -1,4 +1,4 @@
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   addRule,
@@ -14,6 +14,7 @@ import {
   type Rule,
 } from "../api/client";
 import { SEVERITY_LABELS } from "./AuditPanel";
+import { GuidePanel } from "./GuidePanel";
 import { useProfiles } from "./ProfileSelect";
 import { RuleForm } from "./RuleForm";
 import { Sidebar } from "./Sidebar";
@@ -143,7 +144,7 @@ export function InstitutionList({
             </button>
           </span>
         </label>
-        <p className="muted">Kurallarını sonraki adımda eklersiniz.</p>
+        <p className="muted">Kurallarını sonraki adımda yazım kılavuzundan çıkarır veya kendiniz yazarsınız.</p>
       </form>
     </Page>
   );
@@ -187,7 +188,7 @@ export function InstitutionEditor({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   /** Açık form: yeni kural, düzenlenen kural veya kurumun bilgileri */
-  const [open, setOpen] = useState<"new" | "details" | "delete" | number | null>(
+  const [open, setOpen] = useState<"new" | "details" | "delete" | "guide" | number | null>(
     aiRule ? "new" : null,
   );
 
@@ -285,6 +286,9 @@ export function InstitutionEditor({
         <button type="button" className="button primary" onClick={() => show("new")}>
           <Plus size={18} aria-hidden /> Kural ekle
         </button>
+        <button type="button" className="button" onClick={() => show("guide")}>
+          <BookOpen size={18} aria-hidden /> Kılavuzdan çıkar
+        </button>
         <button type="button" className="button" onClick={() => show("details")}>
           Adını düzenle
         </button>
@@ -366,6 +370,27 @@ export function InstitutionEditor({
         />
       )}
       {open === "new" && formFor(null)}
+      {(open === "guide" || (open === null && !profile.rule_count)) && (
+        <GuidePanel
+          profileId={id}
+          ruleCount={profile.rule_count}
+          onAdded={(value, count) => {
+            setProfile(value);
+            // Kalan taslaklar görünsün diye bölüm açık kalır.
+            setOpen("guide");
+            setNotice({ text: count === 1 ? "Kural eklendi." : `${count} kural eklendi.` });
+          }}
+          renderForm={(rule, save, cancel) => (
+            <RuleForm
+              rule={rule}
+              documents={documents}
+              documentId={documentId}
+              onSave={save}
+              onCancel={cancel}
+            />
+          )}
+        />
+      )}
 
       <h2>{profile.rule_count ? `${profile.rule_count} kural` : "Henüz kural yok"}</h2>
       <ul className="rule-list">

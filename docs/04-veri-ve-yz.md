@@ -35,11 +35,13 @@ Tartışmalı sorularda modelin kararı denemeden denemeye değişebildi. Bu yü
 |---|---|---|
 | Hazır sorular: özet, giriş ile sonuç, akademik dil | Yalnızca ilgili bölümler | Alıntı metinde aranır; emin olunmayan "belirsiz" sayılır |
 | Serbest metinli kurum kuralı | Kural ve bölümü | Alıntı metinde aranır |
-| Kılavuzdan kural çıkarma | Kılavuz metni | Dayanak madde metinde aranır, insan onaylar |
+| Kılavuzdan kural çıkarma | Kılavuz metni | Dayanak cümle kılavuzda, kuraldaki sayılar dayanak cümlede aranır; bulunamayan işaretlenir, insan onaylar |
 | İddia çıkarma | Belge | İddia cümlesi belgede aranır |
 | İddia–kaynak karşılaştırma | İddia ve kaynağın özeti | Yalnızca verilen özete dayanır; özet yoksa model çağrılmaz |
 | YZ kullanım açıklaması | Ölçümler ve metin | Kesin hüküm yok, yöntem belirtilir |
 | Tarama sorgusu ve sıralama gerekçesi | Konu, bulunan yayınlar | Model yayın ekleyemez, yalnızca verilenleri sıralar |
+
+"Genel denetim" ayrı bir istem değildir. Henüz yanıtı olmayan hazır soruları ve kurum kurallarını tek onayla sırayla gönderir, künye doğrulamayı başlatır. Pencere gidecek metinlerin hepsini gösterir; yarıda kalırsa yalnızca kalanlar yeniden gönderilir.
 
 ### Teknik notlar
 

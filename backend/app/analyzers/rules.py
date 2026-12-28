@@ -450,7 +450,7 @@ class CitationStyleRule(_Params):
         )
 
 
-_FIELDS = {**FIELD_LABELS, "DOI": "DOI"}
+FIELD_NAMES = {**FIELD_LABELS, "DOI": "DOI"}
 _REFERENCE_TYPES = {
     "article-journal": "Dergi makalelerinde",
     "book": "Kitaplarda",
@@ -462,7 +462,7 @@ _REFERENCE_TYPES = {
 
 
 class ReferenceFields(_Params):
-    fields: list[Literal[*_FIELDS]] = Field(min_length=1)
+    fields: list[Literal[*FIELD_NAMES]] = Field(min_length=1)
     # Boşsa bütün kaynaklar
     reference_type: Literal[*_REFERENCE_TYPES] | None = None
 
@@ -471,7 +471,7 @@ class ReferenceFields(_Params):
 
     def describe(self, scope):
         where = _REFERENCE_TYPES.get(self.reference_type or "", "Kaynakçada")
-        return f"{where} zorunlu bilgi: {', '.join(_FIELDS[f] for f in self.fields)}"
+        return f"{where} zorunlu bilgi: {', '.join(FIELD_NAMES[f] for f in self.fields)}"
 
     def check(self, context, scope):
         readable = [
@@ -487,7 +487,7 @@ class ReferenceFields(_Params):
             present = set(entry.fields)
             if entry.fields.get("number"):
                 present.add("page")
-            missing = [_FIELDS[f] for f in self.fields if f not in present]
+            missing = [FIELD_NAMES[f] for f in self.fields if f not in present]
             if missing:
                 details.append(f"{_shorten(entry.raw_text)} (eksik: {', '.join(missing)})")
                 places.append((entry.start, entry.end))
@@ -836,6 +836,14 @@ _SCOPED = {
     RuleType.AI_CHECK,
 }
 _ITEM_SCOPES = {SectionRole.KEYWORDS, SectionRole.KEYWORDS_EN, SectionRole.REFERENCES}
+
+
+def param_names(rule_type: RuleType) -> set[str]:
+    return set(_TYPES[rule_type].model_fields)
+
+
+def takes_scope(rule_type: RuleType) -> bool:
+    return rule_type in _SCOPED or rule_type == RuleType.ITEM_COUNT
 
 
 def parse_rule(rule_type: RuleType, params: dict[str, Any], scope: str | None) -> _Params:
