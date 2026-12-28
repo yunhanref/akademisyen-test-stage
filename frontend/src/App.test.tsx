@@ -513,6 +513,8 @@ const result = {
   description: "Belge: “metin” geçmemeli",
   topic: "Belge: “metin” ifadesi",
   status: "failed",
+  method: "deterministic",
+  needs_ai: false,
   message: "Belge: “metin” 2 yerde geçiyor.",
   details: [],
   places: [
@@ -777,4 +779,219 @@ test("işaretler açık sekmeyi izler, paragraf biçimi yalnızca seçilince iş
 
   await openTab("Bulgular");
   expect(marks()).toEqual(["uzun"]);
+});
+
+test("yapay zekâya yalnızca pencerede onaylanınca gönderir", async () => {
+  // jsdom pencere açmayı desteklemiyor.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
+  window.location.hash = "#/belge/1/kurum";
+  const waiting = {
+    ...result,
+    rule_id: 12,
+    rule_type: "ai_check",
+    description: "Özet: Yöntem anlatılmalı",
+    status: "not_checked",
+    method: "ai_interpretation",
+    needs_ai: true,
+    message: "Henüz sorulmadı.",
+    places: [],
+  };
+  const answered = {
+    ...waiting,
+    status: "failed",
+    needs_ai: false,
+    message: "Yöntem anlatılmamış.",
+  };
+  let sent = false;
+  const mock = ruleServer((url, init) => {
+    if (url === "/api/documents/1") return Response.json({ ...detail, profile_id: 5 });
+    if (url.includes("/rule-report")) return Response.json(report(5, [sent ? answered : waiting]));
+    if (!url.endsWith("/ai-rules/12")) return undefined;
+    if (init.method === "POST") {
+      sent = true;
+      return Response.json({ ...detail, profile_id: 5, sections: [...detail.sections] });
+    }
+    return Response.json({
+      provider: "Google Gemini",
+      model: "deneme",
+      configured: true,
+      section: "abstract",
+      instruction: "Yöntem anlatılmalı",
+      text: "Gidecek özet.",
+      word_count: 2,
+      fingerprint: "iz",
+    });
+  });
+  const posts = () => mock.mock.calls.filter(([, init]) => init?.method === "POST");
+  render(<App />);
+  const ask = () => screen.findByRole("button", { name: /^Yapay zekâya sor/ });
+
+  fireEvent.click(await ask());
+  expect(await screen.findByText("Gidecek özet.")).toBeTruthy();
+  expect(screen.getByText(/ürünlerini geliştirmek için/)).toBeTruthy();
+  click("Vazgeç");
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(posts()).toHaveLength(0);
+
+  fireEvent.click(await ask());
+  fireEvent.click(await screen.findByRole("button", { name: "Kabul et ve gönder" }));
+  expect(await screen.findByText("Yöntem anlatılmamış.")).toBeTruthy();
+  expect(screen.getByText(/Yapay zekâ yorumu ·/)).toBeTruthy();
+  expect(posts().map(([url, init]) => [url, init!.body])).toEqual([
+    ["/api/documents/1/ai-rules/12", '{"fingerprint":"iz"}'],
+  ]);
+});
+
+test("hazır soruyu onaydan sonra sorar ve bulunan yeri işaretler", async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
+  window.location.hash = "#/belge/1";
+  const task = (key: string, items: object[] | null = null) => ({
+    key,
+    question: `${key}?`,
+    options: key === "abstract" ? [] : [{ section: 21, label: "Yöntem", word_count: 3, items }],
+  });
+  const note = { title: "Belirsiz", status: "problem", note: "Ölçü verin." };
+  const mock = ruleServer((url, init) => {
+    if (url === "/api/documents/1") return Response.json(detail);
+    if (url.endsWith("/ai-tasks")) {
+      return Response.json([task("abstract"), task("consistency"), task("language")]);
+    }
+    if (!url.includes("/ai-tasks/language?section=21")) return undefined;
+    if (init.method === "POST") {
+      return Response.json(task("language", [{ ...note, place: { start: 33, end: 37 } }]));
+    }
+    return Response.json({
+      provider: "Google Gemini",
+      model: "deneme",
+      configured: true,
+      section: "Yöntem",
+      instruction: "language?",
+      text: "Gidecek metin.",
+      word_count: 2,
+      fingerprint: "iz",
+    });
+  });
+  render(<App />);
+  await openTab("Yapay zekâ");
+  expect(await screen.findByText("Belgede özet bulunamadı.")).toBeTruthy();
+  expect(document.querySelector("mark")).toBeNull();
+
+  click("İncele: Akademik dili incele");
+  expect(await screen.findByText("Gidecek metin.")).toBeTruthy();
+  expect(mock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  click("Kabul et ve gönder");
+  expect(await screen.findByText(/Ölçü verin/)).toBeTruthy();
+  await waitFor(() => expect(document.querySelector("dialog")).toBeNull());
+
+  const mark = () => document.querySelector("mark")!;
+  expect([mark().textContent, mark().className]).toEqual(["uzun", ""]);
+  click("Metinde göster: Belirsiz, Ölçü verin.");
+  expect(mark().className).toBe("selected");
+  await openTab("Bulgular");
+  expect(document.querySelector("mark")).toBeNull();
+});
+
+test("yapay zekâ kuralı bağlantısı formu o türle açar", async () => {
+  window.location.hash = "#/kurumlar/5/yapay-zeka/belge/1";
+  ruleServer();
+  render(<App />);
+  const type = (await screen.findByLabelText("Kural türü")) as HTMLSelectElement;
+  expect(type.value).toBe("ai_check");
+});
+
+test("kurumun yapay zekâ kuralları Yapay zekâ sekmesinde de görünür", async () => {
+  window.location.hash = "#/belge/1";
+  const ai = { ...result, rule_type: "ai_check", method: "ai_interpretation" };
+  const waiting = {
+    ...ai,
+    rule_id: 12,
+    description: "Özet: Yöntem anlatılmalı",
+    status: "not_checked",
+    needs_ai: true,
+    message: "Henüz sorulmadı.",
+    places: [],
+  };
+  const failed = {
+    ...ai,
+    rule_id: 13,
+    message: "Ölçü yok.",
+    places: [{ start: 33, end: 37 }],
+  };
+  ruleServer((url) => {
+    if (url === "/api/documents/1") return Response.json({ ...detail, profile_id: 5 });
+    if (url.endsWith("/ai-tasks")) return Response.json([]);
+    if (url.includes("/rule-report")) return Response.json(report(5, [result, waiting, failed]));
+    return undefined;
+  });
+  render(<App />);
+  await openTab("Yapay zekâ");
+  expect(
+    await screen.findByRole("button", { name: "Yapay zekâya sor: Özet: Yöntem anlatılmalı" }),
+  ).toBeTruthy();
+  // Ölçülen kurallar yalnızca Kurum sekmesindedir.
+  expect(document.querySelectorAll(".rule-results li")).toHaveLength(2);
+
+  const marks = () => [...document.querySelectorAll("mark")].map((m) => [m.textContent, m.className]);
+  expect(marks()).toEqual([["uzun", ""]]);
+  click("Metinde göster: Ölçü yok.");
+  expect(marks()).toEqual([["uzun", "selected"]]);
+});
+
+test("sunucu eski sürümdeyse ne yapılacağını söyler", async () => {
+  window.location.hash = "#/belge/1";
+  ruleServer((url) =>
+    url.endsWith("/ai-tasks") ? Response.json({ detail: "Not Found" }, { status: 404 }) : undefined,
+  );
+  render(<App />);
+  await openTab("Yapay zekâ");
+  expect(await screen.findByText(/kapatıp yeniden başlatın/)).toBeTruthy();
+  expect(screen.queryByText("Not Found")).toBeNull();
+});
+
+test("Kaynaklar sekmesinde kaydın tamamını durumunun rengiyle gösterir", async () => {
+  const cases = [
+    ["unchecked", false, "source-unchecked"],
+    ["verified", false, "source-active"],
+    ["mismatch", false, "source-active"],
+    ["not_found", false, "source-missing"],
+    ["verified", true, "source-retracted"],
+  ] as const;
+  for (const [status, retracted, color] of cases) {
+    const reference = { ...audit.references[0]!, status, verification: { retracted } };
+    openAudited(undefined, { ...audited, audit: { ...audit, references: [reference] } });
+    await openTab("Kaynaklar");
+    const marks = [...document.querySelectorAll("mark")];
+    expect(marks.map((mark) => [mark.textContent, mark.className])).toEqual([
+      ["[1] Kayıt metni", `source ${color}`],
+    ]);
+    fireEvent.click(marks[0]!);
+    expect(document.activeElement?.querySelector(".state")?.className).toBe(`state ${color}`);
+    await openTab("Stil");
+    expect(document.querySelector("mark")).toBeNull();
+    cleanup();
+  }
+});
+
+test("karanlık mod düğmesi temayı değiştirir ve saklar", async () => {
+  window.location.hash = "#/belge/1";
+  ruleServer();
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Karanlık mod" }));
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(localStorage.getItem("theme")).toBe("dark");
+  click("Açık mod");
+  expect(document.documentElement.dataset.theme).toBe("light");
+  expect(localStorage.getItem("theme")).toBe("light");
 });

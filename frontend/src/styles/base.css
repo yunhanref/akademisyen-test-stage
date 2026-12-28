@@ -68,7 +68,7 @@ textarea {
   gap: var(--space-1);
   min-height: var(--control-height);
   padding: 0 var(--space-2);
-  border: 1px solid var(--color-text);
+  border: 1px solid var(--color-control);
   border-radius: var(--radius);
   background: var(--color-background);
   color: inherit;
@@ -76,9 +76,9 @@ textarea {
 }
 
 .button.primary {
-  border-color: var(--color-night);
-  background: var(--color-night);
-  color: #fff;
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .button.danger {
@@ -101,7 +101,7 @@ textarea {
 
 .notice.error {
   border-color: var(--color-danger);
-  background: #fdeaf1;
+  background: var(--color-danger-soft);
 }
 
 .notice.done {
@@ -109,7 +109,7 @@ textarea {
   align-items: center;
   margin-top: 0;
   border-color: var(--color-ok);
-  background: #e3f5f0;
+  background: var(--color-ok-soft);
 }
 
 .notice.done button {
@@ -156,7 +156,7 @@ textarea {
   height: 100vh;
   padding: 1.25rem var(--space-2);
   overflow: auto;
-  background: var(--color-night);
+  background: var(--color-bar);
   color: #fff;
 }
 
@@ -181,8 +181,8 @@ textarea {
 }
 
 .nav-link[aria-current] {
-  background: var(--color-marker);
-  color: var(--color-text);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   font-weight: 600;
 }
 
@@ -198,7 +198,7 @@ textarea {
   justify-items: start;
   gap: var(--space-1);
   padding: var(--space-3);
-  border: 2px dashed var(--color-night-line);
+  border: 2px dashed var(--color-line);
   border-radius: 0.5rem;
   background: var(--color-panel);
 }
@@ -305,7 +305,7 @@ textarea {
 }
 
 .line.choice {
-  border: 1px dashed var(--color-night-line);
+  border: 1px dashed var(--color-line);
 }
 
 .line.ignored > :first-child {
@@ -367,7 +367,7 @@ textarea {
   min-height: var(--control-height);
   margin: 4px 0 var(--space-2);
   padding: 0 0.6rem;
-  border: 1px solid var(--color-text);
+  border: 1px solid var(--color-control);
   border-radius: var(--radius);
   background: var(--color-background);
 }
@@ -423,7 +423,13 @@ textarea {
 
   .sidebar nav {
     display: flex;
+    flex: none;
+    gap: 4px;
     margin-left: auto;
+  }
+
+  .sidebar .nav-link {
+    padding-inline: 0.5rem;
   }
 }
 
@@ -438,7 +444,7 @@ textarea {
     height: auto;
     max-height: 46vh;
     padding: var(--space-2);
-    border-top: 3px solid var(--color-night);
+    border-top: 3px solid var(--color-primary);
     border-left: 0;
   }
 
@@ -489,7 +495,7 @@ textarea {
 }
 
 .tabs button[aria-selected="true"] {
-  border-color: var(--color-night);
+  border-color: var(--color-primary);
   color: var(--color-text);
   font-weight: 700;
 }
@@ -553,7 +559,7 @@ ul.card > li + li {
 .segmented {
   display: flex;
   margin: var(--space-2) 0;
-  border: 1px solid var(--color-text);
+  border: 1px solid var(--color-control);
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -566,8 +572,8 @@ ul.card > li + li {
 }
 
 .segmented button[aria-pressed="true"] {
-  background: var(--color-night);
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   font-weight: 600;
 }
 
@@ -577,7 +583,7 @@ ul.card > li + li {
 
 /* --- Bulgular ------------------------------------------------------------------ */
 
-.paper mark {
+.paper mark:not(.source) {
   padding: 0.05em 0.15em;
   border-bottom: 2px solid var(--color-danger);
   background: var(--color-marker-soft);
@@ -657,21 +663,13 @@ ul.card > li + li {
 
 .evidence progress {
   width: 100%;
-  accent-color: var(--color-night);
+  accent-color: var(--color-primary);
 }
 
 .state {
   color: var(--color-muted);
   font-size: 0.9rem;
   font-weight: 600;
-}
-
-.state.verified {
-  color: var(--color-ok);
-}
-
-.state.problem {
-  color: var(--color-danger);
 }
 
 .excerpt {
@@ -698,7 +696,7 @@ ul.card > li + li {
   margin-bottom: var(--space-3);
   padding: 0.6rem var(--space-2);
   border-radius: var(--radius);
-  background: var(--color-night);
+  background: var(--color-bar);
   color: #fff;
   font-size: 1rem;
   line-height: 1.4;
@@ -709,7 +707,7 @@ ul.card > li + li {
 }
 
 .restyled {
-  border-bottom: 2px solid var(--color-night-line);
+  border-bottom: 2px solid var(--color-line);
   background: var(--color-panel);
 }
 
@@ -764,18 +762,18 @@ ul.card > li + li {
   display: inline-block;
   padding: 0.1rem 0.6rem;
   border-radius: var(--radius);
-  background: #e9e6f3;
+  background: var(--color-chip);
   font-size: 0.9rem;
   font-weight: 600;
 }
 
 .rule-status.failed {
-  background: #fdeaf1;
+  background: var(--color-danger-soft);
   color: var(--color-danger);
 }
 
 .rule-status.passed {
-  background: #e3f5f0;
+  background: var(--color-ok-soft);
   color: var(--color-ok);
 }
 
@@ -921,7 +919,7 @@ ul.card > li + li {
   flex: none;
   width: 1.2rem;
   height: 1.2rem;
-  accent-color: var(--color-night);
+  accent-color: var(--color-primary);
 }
 
 .with-button {
@@ -1079,19 +1077,190 @@ ul.card > li + li {
   }
 }
 
-/* Beş sekme dar panele de sığar; sığmazsa yana kayar. */
+/* Altı sekme iki sıra hâlinde her genişliğe sığar; hiçbiri kaydırma arkasında kalmaz. */
 .tabs {
-  overflow-x: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
 }
 
-@media (max-width: 80rem) {
-  .evidence .tabs {
-    padding: 0 4px;
-    font-size: 0.95rem;
+.tabs button {
+  min-height: var(--control-height);
+}
+
+/* Metin dışarı gönderilmeden önceki onay penceresi */
+.ai-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-background);
+  color: var(--color-text);
+  overflow-y: auto;
+}
+
+.ai-dialog::backdrop {
+  background: var(--color-backdrop);
+}
+
+.ai-dialog h2 {
+  margin-top: 0;
+}
+
+.ai-dialog .notice p {
+  margin: 0;
+}
+
+.ai-dialog .notice p + p {
+  margin-top: var(--space-1);
+}
+
+.ai-dialog .actions {
+  justify-content: flex-end;
+}
+
+.ai-dialog summary {
+  cursor: pointer;
+}
+
+.ai-text {
+  max-height: 14rem;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+/* Yapay zekâ sekmesi */
+.ai-tasks,
+.ai-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-tasks {
+  margin-top: var(--space-2);
+}
+
+.ai-tasks > li {
+  padding: var(--space-2);
+}
+
+.ai-tasks > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.ai-tasks h3,
+.ai-tasks p {
+  margin: 0;
+}
+
+.ai-ask {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.ai-ask select {
+  flex: 1;
+  min-height: var(--control-height);
+  padding: 0 0.5rem;
+  border: 1px solid var(--color-control);
+  border-radius: var(--radius);
+  background: var(--color-background);
+}
+
+.ai-ask .button {
+  flex: none;
+}
+
+.ai-items {
+  margin: var(--space-1) 0;
+}
+
+.ai-items li {
+  display: flex;
+  gap: var(--space-1);
+  padding: 0.4rem;
+}
+
+.ai-items li.active {
+  background: var(--color-marker-soft);
+}
+
+.ai-items svg {
+  flex: none;
+  margin-top: 0.2em;
+}
+
+.ai-items svg.failed {
+  color: var(--color-danger);
+}
+
+.ai-items svg.passed {
+  color: var(--color-ok);
+}
+
+.ai-items .button {
+  margin-top: 0.4rem;
+}
+
+.rule-results + a.button {
+  margin-top: var(--space-2);
+}
+
+/* Kaynağın durumu: metindeki kaydın tamamı ve listedeki etiketi aynı renktedir. */
+.source-active {
+  background: var(--color-source-active);
+}
+
+.source-retracted {
+  background: var(--color-marker);
+}
+
+.source-missing {
+  background: var(--color-source-missing);
+}
+
+.source-unchecked {
+  background: var(--color-source-unchecked);
+}
+
+.paper mark.source,
+.paper p.source {
+  display: block;
+  color: inherit;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+}
+
+.reference-states .state {
+  align-self: flex-start;
+  padding: 0 0.5rem;
+  border-radius: 4px;
+  color: var(--color-text);
+}
+
+/* Açık / karanlık mod düğmesi */
+.theme-toggle {
+  gap: var(--space-1);
+  border: 0;
+  background: none;
+}
+
+@media (max-width: 67.5rem) {
+  .theme-toggle {
+    flex: none;
   }
 
-  .tabs button {
-    gap: 4px;
-    padding-inline: 0.2rem;
+  .theme-toggle span {
+    display: none;
   }
+}
+
+/* Açık modda kâğıt dokusu. 0.7 gücünü, baseFrequency tanelerin inceliğini belirler. */
+:root:not([data-theme="dark"]) body {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='k'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.27 0 0 0 0 0.15 0.7 0 0 0 -0.27'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23k)'/%3E%3C/svg%3E");
 }

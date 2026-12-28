@@ -15,6 +15,19 @@ const STATUS_LABELS: Record<VerificationStatus, string> = {
   unchecked: "Kontrol edilmedi",
 };
 
+/** Kaynağın metindeki ve listedeki rengi. Künyesi farklı olan kaynak da bulunmuş sayılır. */
+export function sourceColor({ status, verification }: Reference) {
+  if (verification.retracted) return "source-retracted";
+  if (status === "not_found") return "source-missing";
+  return status === "unchecked" ? "source-unchecked" : "source-active";
+}
+
+/** `finished`: doğrulama yapıldı; kontrol edilmemiş kaynak artık "edilemedi" demektir. */
+export function sourceLabel({ status, verification }: Reference, finished: boolean) {
+  if (verification.retracted) return "Geri çekilmiş";
+  return finished && status === "unchecked" ? "Kontrol edilemedi" : STATUS_LABELS[status];
+}
+
 /** Kurum kuralları "Kurum" sekmesinde ayrıca gösterilir. */
 export const isRuleFinding = (item: Finding) => item.code.startsWith("rule_");
 
@@ -118,7 +131,7 @@ export function SourcesPanel({
 }) {
   const run = audit.verification;
   const running = run?.status === "running";
-  const finished = run && !running;
+  const finished = !!run && !running;
   const unchecked = audit.references.filter((item) => item.status === "unchecked").length;
 
   if (!audit.references.length) {
@@ -189,21 +202,14 @@ export function SourcesPanel({
       <ul className="card card-list reference-states">
         {audit.references.map((item) => {
           const failed = finished && item.status === "unchecked";
-          const problem = item.status === "not_found" || item.status === "mismatch";
           return (
             <li key={item.id}>
-              <button type="button" onClick={() => onReference(item)}>
-                <span
-                  className={
-                    item.verification.retracted || problem ? "state problem" : `state ${item.status}`
-                  }
-                >
-                  {item.verification.retracted
-                    ? "Geri çekilmiş"
-                    : failed
-                      ? "Kontrol edilemedi"
-                      : STATUS_LABELS[item.status]}
-                </span>
+              <button
+                type="button"
+                id={`kaynak-${item.start}`}
+                onClick={() => onReference(item)}
+              >
+                <span className={`state ${sourceColor(item)}`}>{sourceLabel(item, finished)}</span>
                 <span className="excerpt">{textOf(item)}</span>
                 {failed && item.verification.note && <small>{item.verification.note}</small>}
               </button>

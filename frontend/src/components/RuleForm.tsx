@@ -17,12 +17,14 @@ import { RULE_STATUS_LABELS, RuleDetails } from "./InstitutionPanel";
 /** Yeni kural ekler veya var olanı değiştirir. Kaydetmeden önce belgede denenebilir. */
 export function RuleForm({
   rule,
+  initialType = "word_count",
   documents,
   documentId,
   onSave,
   onCancel,
 }: {
   rule: Rule | null;
+  initialType?: RuleType;
   documents: DocumentSummary[];
   /** Kurallara gelinen belge */
   documentId: number | null;
@@ -30,7 +32,7 @@ export function RuleForm({
   onSave: (rule: RuleInput) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(() => (rule ? draftOf(rule) : newDraft("word_count")));
+  const [draft, setDraft] = useState<Draft>(() => (rule ? draftOf(rule) : newDraft(initialType)));
   const [trialId, setTrialId] = useState(documentId ?? documents[0]?.id ?? null);
   const [result, setResult] = useState<RuleResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -264,6 +266,20 @@ function FieldInput({
           </label>
         ))}
       </fieldset>
+    );
+  }
+  if (field.kind === "long") {
+    return (
+      <label className="wide-field">
+        {field.label}
+        <textarea
+          rows={3}
+          maxLength={500}
+          value={value as string}
+          placeholder={field.hint}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </label>
     );
   }
   return (

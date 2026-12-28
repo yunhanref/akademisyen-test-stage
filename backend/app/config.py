@@ -19,7 +19,9 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'data' / 'app.db').as_posix()}"
 
     # SecretStr, anahtarların günlük kayıtlarına yanlışlıkla yazılmasını önler.
-    anthropic_api_key: SecretStr = SecretStr("")
+    gemini_api_key: SecretStr = SecretStr("")
+    # Ücretsiz katmanda büyük modeller sık sık zaman aşımına uğruyor (docs/04-veri-ve-yz.md).
+    gemini_model: str = "gemini-3.5-flash-lite"
     openalex_api_key: SecretStr = SecretStr("")
     crossref_mailto: str = ""
 

@@ -16,6 +16,7 @@ from typing import Any, Literal
 import regex
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from ..ai.rule_check import RuleAnswer, fingerprint
 from ..documents.docx_format import Formatting, ParagraphFormat
 from ..documents.headings import (
     ROLE_LABELS,
@@ -45,6 +46,7 @@ class RuleType(StrEnum):
     TEXT_PATTERN = "text_pattern"
     PARAGRAPH_FORMAT = "paragraph_format"
     PAGE_MARGINS = "page_margins"
+    AI_CHECK = "ai_check"
 
 
 class RuleStatus(StrEnum):
@@ -60,6 +62,8 @@ class Outcome:
     # Sorunun metindeki yerleri; eksik bölüm gibi durumlarda boştur.
     places: list[tuple[int, int]] = field(default_factory=list)
     details: list[str] = field(default_factory=list)
+    # Kullanıcı isterse yapay zekâya sorulabilir
+    needs_ai: bool = False
 
 
 @dataclass
@@ -96,6 +100,8 @@ class RuleContext:
     references: list[ParsedReference]
     # Word değilse None
     measure: Callable[[], Formatting | None] | None = None
+    # Kayıtlı yapay zekâ yanıtları, parmak izine göre
+    ai_answers: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @cached_property
     def formatting(self) -> Formatting | None:
@@ -130,16 +136,23 @@ class RuleContext:
             return [
                 (p.start, p.end) for s in self.sections if s.role not in skipped for p in s.children
             ]
+        found = self.with_subsections(role)
+        return [(p.start, p.end) for s in found for p in s.children] if found else None
+
+    def with_subsections(self, role: str) -> list[Segment]:
+        """Bölüm ve alt bölümleri. Bölüm yoksa boş liste."""
         index = next((i for i, s in enumerate(self.sections) if s.role == role), None)
-        if index is None:
-            return None
+        return [] if index is None else self.subtree(index)
+
+    def subtree(self, index: int) -> list[Segment]:
+        """`sections` içindeki bölüm ve alt bölümleri."""
         first = self.sections[index]
         found = [first]
         for section in self.sections[index + 1 :]:
             if (section.level or 1) <= (first.level or 1):
                 break
             found.append(section)
-        return [(p.start, p.end) for section in found for p in section.children]
+        return found
 
     def format_at(self, position: int) -> ParagraphFormat | None:
         if self.formatting is None:
@@ -730,6 +743,79 @@ class PageMargins(_Params):
         return _failed(f"Kenar boşluğu farklı: {'; '.join(details)}.", details=details)
 
 
+# --- Yapay zekâ -----------------------------------------------------------------------------
+
+
+class AiCheck(_Params):
+    """Ölçülemeyen kural. Yanıt yoksa denetlenmemiş sayılır; kendiliğinden istek gönderilmez."""
+
+    instruction: str = Field(min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def _check_instruction(self):
+        self.instruction = self.instruction.strip()
+        if not self.instruction:
+            raise ValueError("Kuralı bir cümleyle yazın.")
+        return self
+
+    def topic(self, scope):
+        return self.describe(scope)
+
+    def describe(self, scope):
+        return f"{_name(scope)}: {_shorten(self.instruction, 150)}"
+
+    def text(self, context: RuleContext, scope: str) -> str:
+        """Gönderilecek metin: yalnızca seçilen bölüm, alt başlıkları işaretli."""
+        return section_text(context, context.with_subsections(scope))
+
+    def check(self, context, scope):
+        text = self.text(context, scope)
+        if not text:
+            return _no_section(scope)
+        stored = context.ai_answers.get(fingerprint(self.instruction, text))
+        if stored is None:
+            outcome = _not_checked("Bu kuralı yapay zekâ değerlendirir. Henüz sorulmadı.")
+            outcome.needs_ai = True
+            return outcome
+        answer = RuleAnswer.model_validate(stored)
+        message = answer.explanation.strip()
+        if answer.verdict == "meets":
+            return _passed(message)
+        if answer.verdict == "unclear":
+            return _not_checked(message)
+        return _failed(
+            message, find_quotes(context.text, context.paragraphs(scope) or [], answer.quotes)
+        )
+
+
+def section_text(context: RuleContext, sections: list[Segment]) -> str:
+    """Bir bölümün gönderilecek metni; alt başlıklar işaretlenir."""
+    blocks = []
+    for number, section in enumerate(sections):
+        if number and section.heading:
+            blocks.append(f"## {section.heading}")
+        blocks += [context.text[p.start : p.end] for p in section.children]
+    return "\n\n".join(blocks)
+
+
+def find_quotes(
+    text: str, ranges: list[tuple[int, int]], quotes: Iterable[str]
+) -> list[tuple[int, int]]:
+    """Alıntıların metindeki yerleri. Metinde bulunmayan alıntı atılır."""
+    text = _plain(text)
+    places = set()
+    for quote in quotes:
+        words = [regex.escape(word) for word in _plain(quote).split()]
+        if not words:
+            continue
+        pattern = regex.compile(r"\s+".join(words))
+        for start, end in ranges:
+            if match := pattern.search(text, start, end):
+                places.add(match.span())
+                break
+    return sorted(places)
+
+
 _TYPES: dict[RuleType, type[_Params]] = {
     RuleType.WORD_COUNT: WordCount,
     RuleType.ITEM_COUNT: ItemCount,
@@ -741,8 +827,14 @@ _TYPES: dict[RuleType, type[_Params]] = {
     RuleType.TEXT_PATTERN: TextPattern,
     RuleType.PARAGRAPH_FORMAT: ParagraphFormatRule,
     RuleType.PAGE_MARGINS: PageMargins,
+    RuleType.AI_CHECK: AiCheck,
 }
-_SCOPED = {RuleType.WORD_COUNT, RuleType.TEXT_PATTERN, RuleType.PARAGRAPH_FORMAT}
+_SCOPED = {
+    RuleType.WORD_COUNT,
+    RuleType.TEXT_PATTERN,
+    RuleType.PARAGRAPH_FORMAT,
+    RuleType.AI_CHECK,
+}
 _ITEM_SCOPES = {SectionRole.KEYWORDS, SectionRole.KEYWORDS_EN, SectionRole.REFERENCES}
 
 
@@ -751,6 +843,9 @@ def parse_rule(rule_type: RuleType, params: dict[str, Any], scope: str | None) -
     if rule_type == RuleType.ITEM_COUNT:
         if scope not in _ITEM_SCOPES:
             raise ValueError("Neyin sayılacağını seçin: anahtar kelimeler veya kaynakça.")
+    elif rule_type == RuleType.AI_CHECK and scope in (None, SectionRole.FRONT_MATTER):
+        # Kapakta ad ve numara bulunur; bütün belge de tek istekte gönderilmez.
+        raise ValueError("Yapay zekânın inceleyeceği bölümü seçin.")
     elif scope is not None and rule_type not in _SCOPED:
         raise ValueError("Bu kural türü tek bir bölüme uygulanamaz.")
     try:

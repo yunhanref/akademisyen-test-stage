@@ -27,6 +27,6 @@ def read_status(
     settings = request.app.state.settings
     return SystemStatus(
         app_name=settings.app_name,
-        ai_configured=bool(settings.anthropic_api_key.get_secret_value()),
+        ai_configured=bool(settings.gemini_api_key.get_secret_value()),
         openalex_key_configured=bool(settings.openalex_api_key.get_secret_value()),
     )

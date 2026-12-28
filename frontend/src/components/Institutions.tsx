@@ -173,18 +173,23 @@ export function InstitutionEditor({
   appName,
   documents,
   documentId,
+  aiRule = false,
 }: {
   id: number;
   appName: string;
   documents: DocumentSummary[];
   documentId: number | null;
+  /** Yapay zekâ kuralı formu açık gelir. */
+  aiRule?: boolean;
 }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   /** Açık form: yeni kural, düzenlenen kural veya kurumun bilgileri */
-  const [open, setOpen] = useState<"new" | "details" | "delete" | number | null>(null);
+  const [open, setOpen] = useState<"new" | "details" | "delete" | number | null>(
+    aiRule ? "new" : null,
+  );
 
   useEffect(() => {
     let current = true;
@@ -251,6 +256,7 @@ export function InstitutionEditor({
     <RuleForm
       key={rule?.id ?? "new"}
       rule={rule}
+      initialType={aiRule ? "ai_check" : undefined}
       documents={documents}
       documentId={documentId}
       onCancel={() => show(null)}

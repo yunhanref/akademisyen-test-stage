@@ -19,7 +19,7 @@ def app(tmp_path: Path) -> FastAPI:
         _env_file=None,
         app_name="Test",
         database_url=f"sqlite:///{(tmp_path / 'test.db').as_posix()}",
-        anthropic_api_key="",
+        gemini_api_key="",
         openalex_api_key="",
     )
     app = create_app(settings)

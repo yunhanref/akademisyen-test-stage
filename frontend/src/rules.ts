@@ -5,7 +5,7 @@ type Options = [value: string, label: string][];
 
 /** Formda bir kural değeri. `key`, sunucudaki parametre adıdır. */
 export type Field = { key: string; label: string; hint?: string } & (
-  | { kind: "number" | "text" | "check" }
+  | { kind: "number" | "text" | "long" | "check" }
   | { kind: "select"; options: Options }
   | { kind: "checks"; options: Options }
   | { kind: "sections"; ordered: boolean }
@@ -197,6 +197,19 @@ export const RULE_KINDS: Record<RuleType, RuleKind> = {
       { key: "top", label: "Üst (cm)", kind: "number" },
       { key: "bottom", label: "Alt (cm)", kind: "number" },
     ],
+  },
+  ai_check: {
+    label: "Yapay zekânın değerlendireceği kural",
+    help: "Ölçülemeyen kurallar içindir. Yapay zekâya kendiliğinden bir şey gönderilmez; Kurum sekmesinde siz onaylayınca yalnızca seçtiğiniz bölüm gider.",
+    fields: [
+      {
+        key: "instruction",
+        label: "Kural",
+        kind: "long",
+        hint: "Örneğin: Araştırmanın yöntemi de anlatılmalı",
+      },
+    ],
+    scopes: ROLES.filter(([role]) => role !== "front_matter"),
   },
 };
 

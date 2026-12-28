@@ -1,13 +1,16 @@
 import { Check, Minus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
+  fetchAiPreview,
   fetchRuleReport,
   messageOf,
+  sendAiRule,
   type DocumentDetail,
   type RuleReport,
   type RuleResult,
   type RuleStatus,
 } from "../api/client";
+import { AiDialog } from "./AiDialog";
 import { SEVERITY_LABELS } from "./AuditPanel";
 import { ProfileSelect, useProfiles } from "./ProfileSelect";
 
@@ -87,6 +90,7 @@ export function InstitutionPanel({
   focus,
   onChoose,
   onFocus,
+  onDocument,
   onError,
 }: {
   document: DocumentDetail;
@@ -96,10 +100,13 @@ export function InstitutionPanel({
   focus: RuleFocus | null;
   onChoose: (profileId: number | null) => void;
   onFocus: (focus: RuleFocus) => void;
+  /** Yapay zekâ sonucu yazılmış belge */
+  onDocument: (document: DocumentDetail) => void;
   onError: (message: string) => void;
 }) {
   const source = useProfiles();
   const { id, profile_id: profileId } = document;
+  const [asking, setAsking] = useState<number | null>(null);
   const results = useRef<HTMLDivElement>(null);
 
   // Metindeki işarete basılınca kural listede görünür olur.
@@ -155,6 +162,7 @@ export function InstitutionPanel({
                   results={shown.results.filter((item) => item.status === status)}
                   focus={focus}
                   onFocus={onFocus}
+                  onAsk={setAsking}
                 />
               ))}
             </div>
@@ -168,13 +176,25 @@ export function InstitutionPanel({
             </a>
           </div>
           <p className="muted small">
-            Sonuçlar belge üzerinde ölçülerek bulundu. Yapay zekâ kullanılmadı.
+            {shown?.results.some((item) => item.method === "ai_interpretation" && !item.needs_ai)
+              ? "“Yapay zekâ yorumu” yazan sonuçlar yanlış olabilir, metinden kontrol edin. Ötekiler belge üzerinde ölçülerek bulundu."
+              : "Sonuçlar belge üzerinde ölçülerek bulundu. Yapay zekâ kullanılmadı."}
           </p>
+          {asking !== null && (
+            <AiDialog
+              load={() => fetchAiPreview(id, asking)}
+              send={async (fingerprint) => onDocument(await sendAiRule(id, asking, fingerprint))}
+              onClose={() => setAsking(null)}
+            />
+          )}
         </>
       )}
     </>
   );
 }
+
+/** Yapay zekânın değerlendirdiği kural; henüz sorulmamış olabilir. */
+export const isAiRule = (item: RuleResult) => item.method === "ai_interpretation";
 
 const SEVERITY_ORDER = { high: 0, medium: 1, low: 2, info: 3 };
 
@@ -183,33 +203,75 @@ function ResultGroup({
   results,
   focus,
   onFocus,
+  onAsk,
 }: {
   status: RuleStatus;
   results: RuleResult[];
   focus: RuleFocus | null;
   onFocus: (focus: RuleFocus) => void;
+  onAsk: (ruleId: number) => void;
 }) {
   if (!results.length) return null;
-  const Icon = ICONS[status];
+  const list = <RuleList results={results} focus={focus} onFocus={onFocus} onAsk={onAsk} />;
+  if (status === "failed") return list;
+  return (
+    <details className="rule-group" open={status === "not_checked"}>
+      <summary>
+        {results.length} kural {RULE_STATUS_LABELS[status]}
+      </summary>
+      {list}
+    </details>
+  );
+}
+
+/** Kural sonuçları, önemli olan önce. */
+export function RuleList({
+  results,
+  focus,
+  onFocus,
+  onAsk,
+}: {
+  results: RuleResult[];
+  focus: RuleFocus | null;
+  onFocus: (focus: RuleFocus) => void;
+  onAsk: (ruleId: number) => void;
+}) {
   const ordered = [...results].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
-  const list = (
+  return (
     <ul className="card rule-results">
       {ordered.map((item) => {
+        const { status } = item;
+        const Icon = ICONS[status];
         const active = focus?.ruleId === item.rule_id ? focus : null;
+        const byAi = item.method === "ai_interpretation" && !item.needs_ai;
         const next = active ? (active.index + 1) % item.places.length : 0;
         return (
           <li key={item.rule_id} className={active ? "active" : undefined}>
             <Icon className={status} size={20} aria-hidden />
             <div>
               <p>{status === "failed" ? item.message : item.description}</p>
-              {status === "not_checked" && <p className="muted small">{item.message}</p>}
+              {(status === "not_checked" || (byAi && status === "passed")) && (
+                <p className="muted small">{item.message}</p>
+              )}
+              {byAi && status === "failed" && <p className="muted small">{item.description}</p>}
               {status === "failed" && <RuleDetails result={item} />}
               <p className="muted small">
                 {status === "failed" && item.severity === "high" && (
                   <span className="severity high">{SEVERITY_LABELS.high} · </span>
                 )}
+                {byAi && "Yapay zekâ yorumu · "}
                 {item.source_clause ? `Dayanak: ${item.source_clause}` : "Dayanak yazılmamış"}
               </p>
+              {item.needs_ai && (
+                <button
+                  type="button"
+                  className="button small"
+                  aria-label={`Yapay zekâya sor: ${item.description}`}
+                  onClick={() => onAsk(item.rule_id!)}
+                >
+                  Yapay zekâya sor
+                </button>
+              )}
               {status === "failed" && item.places.length > 0 && (
                 <div className="place-steps">
                   {(!active || item.places.length > 1) && (
@@ -236,14 +298,5 @@ function ResultGroup({
         );
       })}
     </ul>
-  );
-  if (status === "failed") return list;
-  return (
-    <details className="rule-group" open={status === "not_checked"}>
-      <summary>
-        {results.length} kural {RULE_STATUS_LABELS[status]}
-      </summary>
-      {list}
-    </details>
   );
 }

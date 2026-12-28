@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..documents.docx_format import measure
 from ..models import (
+    AiAnswer,
     AnalysisModule,
     AnalysisRun,
     Document,
@@ -87,6 +88,10 @@ def rule_context(session: Session, document: Document) -> RuleContext:
         citations=audit.citations,
         references=audit.references,
         measure=(lambda: measure(content, document.text)) if is_word else None,
+        ai_answers={
+            row.fingerprint: row.answer
+            for row in session.scalars(select(AiAnswer).where(AiAnswer.document_id == document.id))
+        },
     )
 
 
@@ -103,6 +108,12 @@ def check_rules(
     return results
 
 
+def rule_method(rule: Rule) -> FindingMethod:
+    if rule.rule_type == RuleType.AI_CHECK:
+        return FindingMethod.AI_INTERPRETATION
+    return FindingMethod.DETERMINISTIC
+
+
 def refresh_rules(session: Session, document: Document) -> None:
     """Uyulmayan kuralları bulgu olarak yazar. Kurum seçilmediyse eski sonuç silinir."""
     session.execute(
@@ -117,7 +128,7 @@ def refresh_rules(session: Session, document: Document) -> None:
         Finding(
             code=f"rule_{rule.rule_type}",
             severity=rule.severity,
-            method=FindingMethod.DETERMINISTIC,
+            method=rule_method(rule),
             message=outcome.message,
             evidence={
                 "profile": profile.name,

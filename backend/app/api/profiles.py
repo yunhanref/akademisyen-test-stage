@@ -9,9 +9,15 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..analyzers.presets import PRESETS
 from ..analyzers.rules import Outcome, RuleStatus, RuleType, parse_rule
-from ..analyzers.service import check_rules, forget_rule_results, refresh_rules, rule_context
+from ..analyzers.service import (
+    check_rules,
+    forget_rule_results,
+    refresh_rules,
+    rule_context,
+    rule_method,
+)
 from ..documents.headings import SectionRole
-from ..models import Document, InstitutionProfile, Rule, Severity
+from ..models import Document, FindingMethod, InstitutionProfile, Rule, Severity
 from .documents import DbSession, DocumentDetail, document_detail, get_document
 
 router = APIRouter(tags=["kurum kuralları"])
@@ -88,6 +94,9 @@ class RuleResult(BaseModel):
     # Karşılaştırmada aynı konudaki kurallar yan yana gelir.
     topic: str
     status: RuleStatus
+    method: FindingMethod
+    # Doğruysa sonuç için kullanıcının yapay zekâya sorması gerekir.
+    needs_ai: bool
     message: str
     details: list[str]
     places: list[TextPlace]
@@ -358,6 +367,8 @@ def _result(rule: Rule, outcome: Outcome) -> RuleResult:
         description=parsed.describe(rule.scope),
         topic=parsed.topic(rule.scope),
         status=outcome.status,
+        method=rule_method(rule),
+        needs_ai=outcome.needs_ai,
         message=outcome.message,
         details=outcome.details,
         places=[TextPlace(start=start, end=end) for start, end in outcome.places],

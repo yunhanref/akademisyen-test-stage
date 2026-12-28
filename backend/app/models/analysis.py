@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, Text
+from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base, enum_column, utc_now
@@ -51,3 +51,19 @@ class Finding(Base):
     # Eksik bölüm gibi bulguların metinde konumu olmayabilir.
     start: Mapped[int | None]
     end: Mapped[int | None]
+
+
+class AiAnswer(Base):
+    """Yapay zekânın yanıtı. Aynı metin ve kural için yeniden istek gönderilmez."""
+
+    __tablename__ = "ai_answers"
+    __table_args__ = (UniqueConstraint("document_id", "fingerprint"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str] = mapped_column(String(100))
+    answer: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)

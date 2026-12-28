@@ -1,6 +1,6 @@
 """Bütün modüllerin paylaştığı veri modeli."""
 
-from .analysis import AnalysisRun, Finding
+from .analysis import AiAnswer, AnalysisRun, Finding
 from .base import Base
 from .document import Document, DocumentFile, InTextCitation, Reference, Segment
 from .enums import (
@@ -15,6 +15,7 @@ from .enums import (
 from .institution import InstitutionProfile, Rule
 
 __all__ = [
+    "AiAnswer",
     "AnalysisModule",
     "AnalysisRun",
     "Base",

@@ -21,19 +21,20 @@
 
 ## Yapay zekâ
 
-**Seçim:** Claude API, `claude-opus-5-6`. Model adı tek bir ayarda tutulur, sağlayıcı katmanı değiştirilebilir.
+**Seçim (28 Aralık 2026):** Alfada Google Gemini API'nin ücretsiz katmanı, `gemini-3.5-flash-lite`. Model adı `.env` içinde `GEMINI_MODEL` ile değişir. İstemci `backend/app/ai/gemini.py` dosyasındadır; başka sağlayıcıya geçmek için bu dosya değişir.
 
-| Model | Girdi / çıktı (milyon token) | Tam analiz için kaba tahmin |
-|---|---|---|
-| Claude Opus 5.6 | 4 $ / 20 $ | 0,80 $ |
-| Claude Sonnet 5.6 | 2 $ / 10 $ | 0,40 $ |
+Ücretsiz katmanın dakikalık ve günlük istek sınırı vardır; güncel değer Google AI Studio'da projeye göre görünür. Aynı metin ve kural için alınan yanıt saklanır, yeniden istek gönderilmez.
 
-Tahmin, belge başına 100.000 girdi ve 20.000 çıktı tokenı varsayar; Aşama 5'te gerçek kullanımla ölçülecek.
+**Model denemesi (28 Aralık 2026, ücretsiz anahtar, tek oturum, model başına 4 soru):** `gemini-3.5-flash-lite` 3–5 saniyede yanıt verdi. `gemini-helium`, `gemini-3.6-flash` ve `gemini-4-hydrogen` 8–25 saniye sürdü veya zaman aşımına uğradı; `gemini-3.8-flash` yoğunluk hatası (503) verdi. Örnek küçüktür, yoğunluk saate göre değişebilir.
+
+Tartışmalı sorularda modelin kararı denemeden denemeye değişebildi. Bu yüzden istem, kısmen karşılanan kuralda kesin karar yerine "karar verilemedi" ister ve sonuç "Yapay zekâ yorumu" diye gösterilir.
 
 ### Yapay zekânın kullanıldığı işler
 
 | İş | Girdi | Güvence |
 |---|---|---|
+| Hazır sorular: özet, giriş ile sonuç, akademik dil | Yalnızca ilgili bölümler | Alıntı metinde aranır; emin olunmayan "belirsiz" sayılır |
+| Serbest metinli kurum kuralı | Kural ve bölümü | Alıntı metinde aranır |
 | Kılavuzdan kural çıkarma | Kılavuz metni | Dayanak madde metinde aranır, insan onaylar |
 | İddia çıkarma | Belge | İddia cümlesi belgede aranır |
 | İddia–kaynak karşılaştırma | İddia ve kaynağın özeti | Yalnızca verilen özete dayanır; özet yoksa model çağrılmaz |
@@ -42,17 +43,20 @@ Tahmin, belge başına 100.000 girdi ve 20.000 çıktı tokenı varsayar; Aşama
 
 ### Teknik notlar
 
-- Yanıtlar Pydantic şemasıyla alınır (`messages.parse`). Okumadan önce `stop_reason` kontrol edilir; ret, kesilme ve şema hatası ayrı ele alınır.
-- Yapılandırılmış çıktı ile API'nin yerleşik atıf (`citations`) özelliği birlikte kullanılamıyor. Bu yüzden alıntıları kendimiz belgede arayarak doğrularız.
+- Yanıt JSON şemasıyla istenir ve Pydantic ile doğrulanır. Tamamlanmayan veya şemaya uymayan yanıt kaydedilmez.
+- Modelin verdiği alıntılar belgede aranır; metinde bulunmayan alıntı gösterilmez.
+- Belge metni istemde veri olarak ayrılır; içindeki talimatlara uyulmaması istenir.
 
 ### Gizlilik
 
-- Anthropic belgelerine göre saklanan veriler açık izin olmadan model eğitiminde kullanılmıyor.
-- **Claude Opus 5.6, verilerin 30 gün saklanmasını gerektiriyor.** Onay ekranında kullanıcıya söylenecek. Daha kısa saklama isteyen kurum için başka model veya kurumsal anlaşma gerekir.
+- **Ücretsiz katmanda Google, gönderilen metni ve yanıtı ürünlerini geliştirmek için kullanıyor; insanlar da okuyabiliyor.** Google bu katmana gizli veya kişisel bilgi gönderilmemesini istiyor. Ücretli katmanda metin bu amaçla kullanılmıyor.
+- Bu yüzden her gönderimden önce pencere açılır; gidecek metin ve bu uyarı gösterilir. Yalnızca sorulan bölüm gider; dosya, belgenin adı ve kapak gönderilmez.
+- İsteklerde `store: false` kullanılır: Google yanıtı konuşma kaydı olarak tutmaz. Bu ayar yukarıdaki kullanım koşulunu kaldırmaz.
+- API koşulları kullanıcının en az 18 yaşında olmasını istiyor. AB, İsviçre ve Birleşik Krallık'taki kullanıcılara açılan uygulamada ücretli katman zorunlu.
 - KVKK açısından belge metninin yurt dışındaki bir servise gitmesi ayrıca değerlendirilmeli; bu belge hukuki görüş değildir.
 
 ## Kaynaklar
 
 - [Crossref erişim koşulları](https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/), [Retraction Watch verisi](https://www.crossref.org/documentation/retrieve-metadata/retraction-watch/)
 - [OpenAlex sınırları](https://help.openalex.org/how-to-use-the-api/rate-limits-and-authentication)
-- [Claude modelleri](https://platform.claude.com/docs/en/models/overview), [veri saklama](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), [yapılandırılmış çıktı](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+- Gemini: [koşullar](https://ai.google.dev/gemini-api/terms), [fiyatlar ve ücretsiz katman](https://ai.google.dev/gemini-api/docs/pricing), [yapılandırılmış çıktı](https://ai.google.dev/gemini-api/docs/structured-output)

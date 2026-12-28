@@ -25,7 +25,8 @@ type Route =
   | { page: "comparison"; id: number }
   /** `documentId`: buraya gelinen belge */
   | { page: "institutions"; documentId: number | null }
-  | { page: "institution"; id: number; documentId: number | null };
+  /** `aiRule`: yapay zekâ kuralı formu açık gelir */
+  | { page: "institution"; id: number; documentId: number | null; aiRule: boolean };
 
 function routeFromHash(): Route {
   const { hash } = window.location;
@@ -35,11 +36,11 @@ function routeFromHash(): Route {
     if (document[2] === "karsilastir") return { page: "comparison", id };
     return { page: "document", id, tab: document[2] ? "institution" : undefined };
   }
-  const institution = hash.match(/^#\/kurumlar(?:\/(\d+))?(?:\/belge\/(\d+))?$/);
+  const institution = hash.match(/^#\/kurumlar(?:\/(\d+)(\/yapay-zeka)?)?(?:\/belge\/(\d+))?$/);
   if (institution) {
-    const documentId = institution[2] ? Number(institution[2]) : null;
+    const documentId = institution[3] ? Number(institution[3]) : null;
     return institution[1]
-      ? { page: "institution", id: Number(institution[1]), documentId }
+      ? { page: "institution", id: Number(institution[1]), documentId, aiRule: !!institution[2] }
       : { page: "institutions", documentId };
   }
   return { page: "library" };
@@ -124,6 +125,7 @@ export function App({ retryDelays = RETRY_DELAYS }: { retryDelays?: number[] }) 
           appName={appName}
           documents={documents}
           documentId={route.documentId}
+          aiRule={route.aiRule}
         />
       );
     default:

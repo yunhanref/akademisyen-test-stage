@@ -1,3 +1,5 @@
+import { ThemeToggle } from "./ThemeToggle";
+
 type Place = "documents" | "institutions";
 
 const LINKS: [Place, string, string][] = [
@@ -21,6 +23,7 @@ export function Sidebar({ appName, current }: { appName: string; current?: Place
           </a>
         ))}
       </nav>
+      <ThemeToggle />
     </div>
   );
 }

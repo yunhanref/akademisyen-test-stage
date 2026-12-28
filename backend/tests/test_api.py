@@ -14,7 +14,7 @@ def test_status_reports_missing_keys(client):
 
 
 def test_status_never_returns_the_key(client):
-    client.app.state.settings.anthropic_api_key = SecretStr("gizli-deger")
+    client.app.state.settings.gemini_api_key = SecretStr("gizli-deger")
     response = client.get("/api/status")
     assert response.json()["ai_configured"] is True
     assert "gizli-deger" not in response.text

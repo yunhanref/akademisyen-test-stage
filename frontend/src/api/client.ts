@@ -128,6 +128,9 @@ export class ApiError extends Error {
 
 const UNREACHABLE = "Sunucuya ulaşılamıyor. Sunucunun çalıştığından emin olup yeniden deneyin.";
 
+const OUTDATED =
+  "Sunucu uygulamanın eski sürümüyle çalışıyor. Uygulamayı kapatıp yeniden başlatın.";
+
 async function request<T>(path: string, method = "GET", body?: FormData | object): Promise<T> {
   const isForm = body instanceof FormData;
   let response: Response;
@@ -144,6 +147,8 @@ async function request<T>(path: string, method = "GET", body?: FormData | object
   const data: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = (data as { detail?: unknown } | null)?.detail;
+    // Sunucunun kendi iletileri Türkçedir; bu ileti adresi hiç tanımadığını gösterir.
+    if (response.status === 404 && detail === "Not Found") throw new ApiError(404, OUTDATED);
     // Sunucu kapalıyken geliştirme vekili gövdesiz 5xx döndürür.
     const fallback = response.status >= 500 ? UNREACHABLE : "İşlem tamamlanamadı.";
     throw new ApiError(response.status, typeof detail === "string" ? detail : fallback);
@@ -211,7 +216,8 @@ export type RuleType =
   | "reference_fields"
   | "text_pattern"
   | "paragraph_format"
-  | "page_margins";
+  | "page_margins"
+  | "ai_check";
 
 export type RuleParams = Record<string, unknown>;
 
@@ -263,6 +269,9 @@ export interface RuleResult {
   /** İki kurumun aynı konudaki kurallarını eşleştirir. */
   topic: string;
   status: RuleStatus;
+  method: Finding["method"];
+  /** Sonuç için kullanıcının yapay zekâya sorması gerekir. */
+  needs_ai: boolean;
   message: string;
   details: string[];
   places: TextRange[];
@@ -300,3 +309,52 @@ export const fetchRuleReport = (id: number, profileId: number) =>
 /** Kuralı kaydetmeden belgede dener. */
 export const tryRule = (id: number, rule: RuleInput) =>
   request<RuleResult>(`/documents/${id}/rule-test`, "POST", rule);
+
+/** Onay penceresinde gösterilenler: ne, nereye gidecek. */
+export interface AiPreview {
+  provider: string;
+  model: string;
+  configured: boolean;
+  section: string;
+  instruction: string;
+  text: string;
+  word_count: number;
+  fingerprint: string;
+}
+
+/** Dışarı hiçbir şey göndermez. */
+export const fetchAiPreview = (id: number, ruleId: number) =>
+  request<AiPreview>(`/documents/${id}/ai-rules/${ruleId}`);
+/** Pencerede onaylanan metni Gemini'ye gönderir. */
+export const sendAiRule = (id: number, ruleId: number, fingerprint: string) =>
+  request<DocumentDetail>(`/documents/${id}/ai-rules/${ruleId}`, "POST", { fingerprint });
+
+export type AiTaskKey = "abstract" | "consistency" | "language";
+
+export interface AiTaskItem {
+  title: string;
+  status: "good" | "problem" | "unclear";
+  note: string;
+  /** Alıntı metinde bulunamadıysa boştur. */
+  place: TextRange | null;
+}
+
+export interface AiTask {
+  key: AiTaskKey;
+  question: string;
+  /** Sorunun sorulabileceği metinler. `items` boş değilse yanıtı alınmıştır. */
+  options: {
+    section: number;
+    label: string;
+    word_count: number;
+    items: AiTaskItem[] | null;
+  }[];
+}
+
+export const fetchAiTasks = (id: number) => request<AiTask[]>(`/documents/${id}/ai-tasks`);
+/** Dışarı hiçbir şey göndermez. */
+export const previewAiTask = (id: number, key: AiTaskKey, section: number) =>
+  request<AiPreview>(`/documents/${id}/ai-tasks/${key}?section=${section}`);
+/** Pencerede onaylanan metni Gemini'ye gönderir. */
+export const sendAiTask = (id: number, key: AiTaskKey, section: number, fingerprint: string) =>
+  request<AiTask>(`/documents/${id}/ai-tasks/${key}?section=${section}`, "POST", { fingerprint });

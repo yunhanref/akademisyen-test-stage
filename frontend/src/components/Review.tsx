@@ -17,11 +17,13 @@ import {
   type Conversion,
   type DocumentDetail,
   type Finding,
+  type RuleResult,
   type Section,
   type TextRange,
   type TextView,
 } from "../api/client";
 import { makeSlicer, ROLE_LABELS } from "../text";
+import { AiPanel, isSameFocus, useAiTasks, type AiFocus } from "./AiPanel";
 import {
   byImportance,
   findingKey,
@@ -29,6 +31,8 @@ import {
   FindingPanel,
   isRuleFinding,
   SEVERITY_LABELS,
+  sourceColor,
+  sourceLabel,
   SourcesPanel,
 } from "./AuditPanel";
 import { ConversionPanel, ConvertedEntry, VIEW_NAMES } from "./ConversionPanel";
@@ -41,7 +45,7 @@ import {
   LineEditor,
   TitleEditor,
 } from "./EditPanels";
-import { InstitutionPanel, useRuleReport, type RuleFocus } from "./InstitutionPanel";
+import { InstitutionPanel, isAiRule, useRuleReport, type RuleFocus } from "./InstitutionPanel";
 import { PanelTabs, type PanelTab } from "./PanelTabs";
 import { Sidebar } from "./Sidebar";
 
@@ -79,6 +83,7 @@ export function Review({
   const [mode, setMode] = useState<Mode>({ kind: "view" });
   const [tab, setTab] = useState(initialTab);
   const [ruleFocus, setRuleFocus] = useState<RuleFocus | null>(null);
+  const [aiFocus, setAiFocus] = useState<AiFocus | null>(null);
   const [conversion, setConversion] = useState<Conversion | null>(null);
   const [conversionError, setConversionError] = useState<string | null>(null);
   const [active, setActive] = useState<number | null>(null);
@@ -152,7 +157,7 @@ export function Review({
 
   // Bulgular ve bölümler özgün metne göredir; IEEE'de numaralar değişmiş olabilir.
   const textView =
-    mode.kind === "view" && !ruleFocus && detail?.audit.references.length
+    mode.kind === "view" && !ruleFocus && !aiFocus && detail?.audit.references.length
       ? detail.text_view
       : "original";
 
@@ -171,7 +176,8 @@ export function Review({
     };
   }, [id, textView, sections]);
 
-  const rules = useRuleReport(detail, tab === "institution");
+  const rules = useRuleReport(detail, tab === "institution" || tab === "ai");
+  const ai = useAiTasks(detail, tab === "ai");
 
   const slice = useMemo(() => makeSlicer(detail?.text ?? ""), [detail?.text]);
 
@@ -226,10 +232,12 @@ export function Review({
     setNotice(null);
     setError(null);
     setRuleFocus(null);
+    setAiFocus(null);
     setMode(next);
   }
 
   function showPlace(focus: RuleFocus) {
+    setAiFocus(null);
     setRuleFocus(focus);
     scrollToMark(focus.places[focus.index]!.start);
   }
@@ -296,6 +304,20 @@ export function Review({
     return pieces;
   }
 
+  /** Kaynaklar sekmesinde her kayıt durumunun rengini alır. */
+  const checked = !!audit.verification && !verifying;
+  const sources =
+    tab === "sources" && !editing
+      ? audit.references.map((item) => ({
+          start: item.start,
+          end: item.end,
+          selected: false,
+          className: `source ${sourceColor(item)}`,
+          title: sourceLabel(item, checked),
+          onSelect: () => document.getElementById(`kaynak-${item.start}`)?.focus(),
+        }))
+      : [];
+
   // Kaynakçanın sırası değiştiği için kayıtlar tek liste olarak ilk kaydın yerine konur.
   let listed = false;
   function renderRestyled(range: TextRange, result: Conversion) {
@@ -313,22 +335,30 @@ export function Review({
     listed = true;
     return (
       <div key={range.start} className="restyled-list">
-        {result.references.map((item) => (
-          <p key={item.start} data-start={item.start}>
-            <ConvertedEntry item={item} />
-          </p>
-        ))}
+        {result.references.map((item) => {
+          const source = sources.find((mark) => mark.start === item.start);
+          return (
+            <p
+              key={item.start}
+              data-start={item.start}
+              className={source?.className}
+              title={source?.title}
+            >
+              <ConvertedEntry item={item} />
+            </p>
+          );
+        })}
       </div>
     );
   }
 
   /** Seçilen kuruma uymayan yerler; seçili kuralın yerleri önceliklidir. */
-  function ruleMarks() {
+  function ruleMarks(included: (item: RuleResult) => boolean = () => true) {
     const isHeading = ({ start }: TextRange) =>
       start === detail!.title_range?.start ||
       detail!.sections.some((item) => item.heading !== null && item.start === start);
     const all = (rules.report?.results ?? [])
-      .filter((item) => item.status === "failed")
+      .filter((item) => item.status === "failed" && included(item))
       .flatMap((item) =>
         item.places.map((place, index) => ({
           ...place,
@@ -337,7 +367,10 @@ export function Review({
           // Paragraf biçimi bütün metni boyardı; yalnızca kural seçilince işaretlenir.
           wide: item.rule_type === "paragraph_format" && !isHeading(place),
           title: item.message,
-          onSelect: () => setRuleFocus({ ruleId: item.rule_id!, places: item.places, index }),
+          onSelect: () => {
+            setAiFocus(null);
+            setRuleFocus({ ruleId: item.rule_id!, places: item.places, index });
+          },
         })),
       );
     const chosen = all.filter((item) => item.active);
@@ -359,14 +392,53 @@ export function Review({
       onSelect: () => showFinding(finding),
     }));
 
-  // Her sekme kendi hatalarını işaretler; ötekilerde metin temiz kalır.
-  const marks = editing
+  function chooseAi(focus: AiFocus) {
+    setRuleFocus(null);
+    setAiFocus(focus);
+  }
+
+  /** Hazır soruların ve kurumun yapay zekâ kurallarının bulduğu yerler */
+  const aiMarks = () =>
+    [
+      ...(ai.tasks ?? [])
+      .flatMap(({ key, options }) =>
+        options.flatMap(({ section, items }) =>
+          (items ?? []).flatMap((item, index) => {
+            const focus = { key, section, index };
+            const chosen = isSameFocus(aiFocus, focus);
+            if (!item.place || (item.status === "good" && !chosen)) return [];
+            const title = `Yapay zekâ yorumu: ${item.note}`;
+            return { ...item.place, selected: chosen, title, onSelect: () => chooseAi(focus) };
+          }),
+        ),
+      ),
+      ...ruleMarks(isAiRule),
+    ]
+      // Çakışan yerlerde seçilen öğe görünür.
+      .filter(
+        (item, _, all) =>
+          item.selected ||
+          !all.some((other) => other.selected && other.start < item.end && other.end > item.start),
+      )
+      .sort((a, b) => a.start - b.start);
+
+  interface Mark extends TextRange {
+    selected: boolean;
+    className?: string;
+    title: string;
+    onSelect: () => void;
+  }
+
+  // Her sekme kendi hatalarını, Kaynaklar ise kayıtların durumunu işaretler.
+  const marks: Mark[] = editing
     ? []
     : tab === "findings"
       ? findingMarks()
       : tab === "institution"
         ? ruleMarks()
-        : [];
+        : tab === "ai"
+          ? aiMarks()
+          : sources;
 
   /** Metni işaretleriyle birlikte gösterir. */
   function marked(range: TextRange) {
@@ -383,10 +455,10 @@ export function Review({
         <mark
           key={start}
           data-start={mark.start}
-          className={mark.selected ? "selected" : undefined}
+          className={mark.className ?? (mark.selected ? "selected" : undefined)}
           role="button"
           tabIndex={0}
-          aria-pressed={mark.selected}
+          aria-pressed={mark.className ? undefined : mark.selected}
           title={mark.title}
           onClick={mark.onSelect}
           onKeyDown={(event) => {
@@ -823,7 +895,26 @@ export function Review({
                     void run(() => chooseProfile(id, profileId));
                   }}
                   onFocus={showPlace}
+                  onDocument={setDetail}
                   onError={setError}
+                />
+              )}
+              {viewing && tab === "ai" && (
+                <AiPanel
+                  document={detail}
+                  tasks={ai.tasks}
+                  error={ai.error}
+                  focus={aiFocus}
+                  onFocus={(focus, start) => {
+                    chooseAi(focus);
+                    scrollToMark(start);
+                  }}
+                  onAnswer={ai.replace}
+                  report={rules.report}
+                  reportError={rules.error}
+                  ruleFocus={ruleFocus}
+                  onRuleFocus={showPlace}
+                  onDocument={setDetail}
                 />
               )}
               {viewing && tab === "document" && (

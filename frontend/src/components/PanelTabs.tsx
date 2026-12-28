@@ -1,12 +1,13 @@
 import type { KeyboardEvent } from "react";
 
-export type PanelTab = "findings" | "sources" | "style" | "institution" | "document";
+export type PanelTab = "findings" | "sources" | "style" | "institution" | "ai" | "document";
 
 const TABS: [PanelTab, string][] = [
   ["findings", "Bulgular"],
   ["sources", "Kaynaklar"],
   ["style", "Stil"],
   ["institution", "Kurum"],
+  ["ai", "Yapay zekâ"],
   ["document", "Belge"],
 ];
 
