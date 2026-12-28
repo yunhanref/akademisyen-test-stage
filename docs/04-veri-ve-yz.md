@@ -50,7 +50,7 @@ Tartışmalı sorularda modelin kararı denemeden denemeye değişebildi. Bu yü
 ### Gizlilik
 
 - **Ücretsiz katmanda Google, gönderilen metni ve yanıtı ürünlerini geliştirmek için kullanıyor; insanlar da okuyabiliyor.** Google bu katmana gizli veya kişisel bilgi gönderilmemesini istiyor. Ücretli katmanda metin bu amaçla kullanılmıyor.
-- Bu yüzden her gönderimden önce pencere açılır; gidecek metin ve bu uyarı gösterilir. Yalnızca sorulan bölüm gider; dosya, belgenin adı ve kapak gönderilmez.
+- Bu yüzden her gönderimden önce pencere açılır; gidecek metin ve bu uyarı gösterilir. Kullanıcı onay kutusunu işaretlemeden "Gönder" düğmesi çalışmaz; kutu her seferinde boş gelir. Yalnızca sorulan bölüm gider; dosya, belgenin adı ve kapak gönderilmez.
 - İsteklerde `store: false` kullanılır: Google yanıtı konuşma kaydı olarak tutmaz. Bu ayar yukarıdaki kullanım koşulunu kaldırmaz.
 - API koşulları kullanıcının en az 18 yaşında olmasını istiyor. AB, İsviçre ve Birleşik Krallık'taki kullanıcılara açılan uygulamada ücretli katman zorunlu.
 - KVKK açısından belge metninin yurt dışındaki bir servise gitmesi ayrıca değerlendirilmeli; bu belge hukuki görüş değildir.

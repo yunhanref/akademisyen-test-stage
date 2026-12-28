@@ -7,6 +7,7 @@ import {
   type SystemStatus,
 } from "./api/client";
 import { Comparison } from "./components/Comparison";
+import { Home } from "./components/Home";
 import { InstitutionEditor, InstitutionList } from "./components/Institutions";
 import { Library } from "./components/Library";
 import { Review } from "./components/Review";
@@ -20,6 +21,7 @@ type LoadState =
 const RETRY_DELAYS = [500, 1000, 2000, 3000];
 
 type Route =
+  | { page: "home" }
   | { page: "library" }
   | { page: "document"; id: number; tab?: "institution" }
   | { page: "comparison"; id: number }
@@ -43,7 +45,7 @@ function routeFromHash(): Route {
       ? { page: "institution", id: Number(institution[1]), documentId, aiRule: !!institution[2] }
       : { page: "institutions", documentId };
   }
-  return { page: "library" };
+  return { page: hash === "#/belgeler" ? "library" : "home" };
 }
 
 export function App({ retryDelays = RETRY_DELAYS }: { retryDelays?: number[] }) {
@@ -75,6 +77,7 @@ export function App({ retryDelays = RETRY_DELAYS }: { retryDelays?: number[] }) 
   useEffect(() => {
     const onHashChange = () => {
       setRoute(routeFromHash());
+      window.scrollTo(0, 0);
       void load();
     };
     window.addEventListener("hashchange", onHashChange);
@@ -128,7 +131,9 @@ export function App({ retryDelays = RETRY_DELAYS }: { retryDelays?: number[] }) 
           aiRule={route.aiRule}
         />
       );
-    default:
+    case "library":
       return <Library status={status} documents={documents} />;
+    default:
+      return <Home appName={appName} documents={documents} />;
   }
 }

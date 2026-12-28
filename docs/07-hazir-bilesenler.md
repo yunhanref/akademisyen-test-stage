@@ -11,7 +11,7 @@ Lisans ve sürüm bilgileri GitHub, PyPI ve npm kayıtlarından alındı. "Denen
 | pdfplumber 0.11.11 | MIT | **Kullanılacak**, denendi | Türkçe karakterler doğru; kelimelerin konumunu ve yazı boyutunu da veriyor |
 | python-docx 1.2.0 | MIT | **Kullanılacak** | DOCX yapısına ve biçim bilgisine erişim sağlıyor; denendi. Atıf programlarının metnini atladığı için metin XML'den okunuyor |
 | lucide-react | ISC | **Kullanılıyor** | Arayüz ikonları |
-| Atkinson Hyperlegible Next (Fontsource 6.0.0) | OFL-1.1 | **Kullanılıyor** | Okunaklı yazı tipi, Türkçe karakterler var |
+| Fraunces ve Schibsted Grotesk (Fontsource) | OFL-1.1 | **Kullanılıyor** | Başlık ve metin yazı tipleri, Türkçe karakterler var |
 | reportlab 5.2.0 | BSD | **Kullanılıyor**, yalnızca geliştirmede | Örnek PDF'leri üretir |
 | citeproc-py 0.13.2 | BSD 2 maddeli | **Kullanılacak**, denendi | APA ve IEEE çıktıları Türkçe örneklerde kullanılabilir |
 | citeproc-py-styles 0.2.0 | Paket MIT, stiller CC BY-SA 3.0 | **Kullanılacak**, denendi | APA, IEEE, MLA, Chicago ve Türkçe APA (`apa-tr`) hazır geliyor |

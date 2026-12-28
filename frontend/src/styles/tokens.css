@@ -1,63 +1,69 @@
-/* Yön B, "Kanıt masası". Gerekçeler: docs/tasarim/tasarim-dili.md */
+/* Gerekçeler: docs/tasarim/tasarim-dili.md */
 :root {
   color-scheme: light;
-  --color-bar: #1a1d26;
-  --color-primary: #2b4bd7;
-  --color-on-primary: #ffffff;
-  --color-background: #f8f3e6;
-  --color-panel: #efe8d7;
-  --color-text: #171a21;
-  --color-muted: #5a5950;
-  --color-border: #dbd2be;
+  --color-bar: #ebe5d6;
+  --color-primary: #1b1712;
+  --color-on-primary: #f3efe4;
+  /* Öne çıkan koyu alan; iki temada da açık yazı taşır */
+  --color-ink-panel: #221e17;
+  --color-on-ink-panel: #ede8dc;
+  --color-accent: #e8b23a;
+  --color-background: #f5f1e6;
+  --color-panel: #eae4d6;
+  --color-text: #1b1712;
+  --color-muted: #5f5644;
+  --color-border: #d3cab5;
   /* Düğme ve giriş alanlarının çerçevesi */
-  --color-control: #837c6e;
-  --color-line: #7a7666;
-  --color-chip: #e5dcc8;
-  /* Fosforlu kalem: yalnızca seçim ve bulgu için */
-  --color-marker: #ffd042;
-  --color-marker-soft: #ffe9a3;
-  --color-source-active: #bfe8cd;
-  --color-source-missing: #ffc9cc;
-  --color-source-unchecked: #dcdad6;
-  --color-danger: #b81c37;
-  --color-danger-soft: #fbe0df;
-  --color-ok: #0b6344;
-  --color-ok-soft: #d9efdd;
-  --color-focus: #2b4bd7;
-  --color-link: #2b4bd7;
-  --color-backdrop: rgb(16 18 26 / 55%);
-  --font-body: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --color-control: #81765f;
+  --color-line: #81765f;
+  --color-chip: #ddd3be;
+  /* Fosforlu kalem: işaret, seçim ve vurgu */
+  --color-marker: #ffd23e;
+  --color-marker-soft: #ffe9a0;
+  --color-source-active: #c9e6bb;
+  --color-source-missing: #f9c4ba;
+  --color-source-unchecked: #dad5c9;
+  --color-danger: #a02c1a;
+  --color-danger-soft: #f7ddd4;
+  --color-ok: #3d5a24;
+  --color-ok-soft: #dfe9cd;
+  --color-focus: #8a5a00;
+  --color-link: #764c00;
+  --color-backdrop: rgb(27 23 18 / 60%);
+  --font-body: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --font-display: "Fraunces Variable", Georgia, serif;
   --space-1: 0.5rem;
   --space-2: 1rem;
   --space-3: 1.5rem;
   --space-4: clamp(1.25rem, 3.5vw, 3rem);
-  --radius: 0.375rem;
+  --radius: 3px;
   --control-height: 2.75rem;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bar: #0d0f13;
-  --color-primary: #8fa6ff;
-  --color-on-primary: #10131c;
-  --color-background: #1a1d24;
-  --color-panel: #121419;
-  --color-text: #e6e8ee;
-  --color-muted: #a4abb9;
-  --color-border: #323744;
-  --color-control: #737c8f;
-  --color-line: #737e9c;
-  --color-chip: #2c313d;
-  --color-marker: #7a6011;
-  --color-marker-soft: #433917;
-  --color-source-active: #1d4a35;
-  --color-source-missing: #5e2631;
-  --color-source-unchecked: #373c48;
-  --color-danger: #ff8d9a;
-  --color-danger-soft: #3b2027;
-  --color-ok: #6fd6a6;
-  --color-ok-soft: #17352a;
-  --color-focus: #a3b5ff;
-  --color-link: #a3b5ff;
+  --color-bar: #1b1a18;
+  --color-primary: #ffd23e;
+  --color-on-primary: #1b1712;
+  --color-ink-panel: #171614;
+  --color-background: #262624;
+  --color-panel: #1e1d1b;
+  --color-text: #ede8dc;
+  --color-muted: #b8ae9b;
+  --color-border: #3f3d37;
+  --color-control: #857c69;
+  --color-line: #857c69;
+  --color-chip: #3a382f;
+  --color-marker: #7c5f0d;
+  --color-marker-soft: #493d18;
+  --color-source-active: #35522d;
+  --color-source-missing: #6b2b20;
+  --color-source-unchecked: #45423a;
+  --color-danger: #f49a82;
+  --color-danger-soft: #45261e;
+  --color-ok: #aecb88;
+  --color-ok-soft: #2f3a22;
+  --color-focus: #ffd23e;
+  --color-link: #f3c558;
   --color-backdrop: rgb(0 0 0 / 65%);
 }

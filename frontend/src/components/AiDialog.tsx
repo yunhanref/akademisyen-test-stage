@@ -17,6 +17,8 @@ export function AiDialog({
   const [preview, setPreview] = useState<AiPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  // Her pencerede boş başlar; önceki onay sonraki metin için geçmez.
+  const [accepted, setAccepted] = useState(false);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -93,7 +95,19 @@ export function AiDialog({
               </p>
             </div>
           </div>
-          {!preview.configured && (
+          {preview.configured ? (
+            <label className="ai-consent">
+              <input
+                type="checkbox"
+                checked={accepted}
+                disabled={sending}
+                onChange={(event) => setAccepted(event.target.checked)}
+              />
+              <span>
+                Uyarıyı okudum. Bu metnin Google’a gönderilmesini kabul ediyorum.
+              </span>
+            </label>
+          ) : (
             <p className="notice error" role="alert">
               Gemini anahtarı tanımlı değil. Anahtarı .env dosyasına ekleyip uygulamayı yeniden
               başlatın.
@@ -120,10 +134,10 @@ export function AiDialog({
           <button
             type="button"
             className="button primary"
-            disabled={sending}
+            disabled={!accepted || sending}
             onClick={() => void approve(preview.fingerprint)}
           >
-            Kabul et ve gönder
+            Gönder
           </button>
         )}
       </div>

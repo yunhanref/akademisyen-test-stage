@@ -20,9 +20,18 @@ h3 {
   text-wrap: balance;
 }
 
+h1,
+.evidence h2,
+.form h2,
+.ai-dialog h2 {
+  font-family: var(--font-display);
+  font-weight: 850;
+  letter-spacing: -0.015em;
+}
+
 h1 {
   margin: 0 0 var(--space-3);
-  font-size: clamp(1.6rem, 3vw, 2.25rem);
+  font-size: clamp(1.9rem, 3.4vw, 2.75rem);
 }
 
 button,
@@ -156,18 +165,30 @@ textarea {
   height: 100vh;
   padding: 1.25rem var(--space-2);
   overflow: auto;
+  border-right: 1px solid var(--color-border);
   background: var(--color-bar);
-  color: #fff;
 }
 
-.sidebar :focus-visible {
-  outline-color: #fff;
-}
-
-.sidebar > strong {
-  font-size: 1.2rem;
-  font-weight: 800;
+.brand {
+  color: inherit;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 850;
   line-height: 1.15;
+  text-decoration: none;
+}
+
+.brand:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 3px;
+}
+
+/* Örnek: "Platformu." Nokta, ana menüdeki başlıkla aynı imzadır. */
+.brand::after,
+.home h1::after {
+  color: var(--color-accent);
+  content: ".";
 }
 
 .nav-link {
@@ -176,7 +197,7 @@ textarea {
   min-height: var(--control-height);
   padding: 0 0.75rem;
   border-radius: var(--radius);
-  color: #fff;
+  color: inherit;
   text-decoration: none;
 }
 
@@ -199,7 +220,7 @@ textarea {
   gap: var(--space-1);
   padding: var(--space-3);
   border: 2px dashed var(--color-line);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: var(--color-panel);
 }
 
@@ -419,6 +440,12 @@ textarea {
     align-items: center;
     height: auto;
     padding: 0.75rem var(--space-2);
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .brand {
+    font-size: 1.1rem;
   }
 
   .sidebar nav {
@@ -520,7 +547,7 @@ textarea {
   margin: var(--space-2) 0 0;
   padding: var(--space-2);
   border: 1px solid var(--color-border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: var(--color-background);
 }
 
@@ -619,15 +646,15 @@ ul.card > li + li {
 }
 
 .card-list li:first-child button {
-  border-radius: 0.5rem 0.5rem 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
 }
 
 .card-list li:last-child button {
-  border-radius: 0 0 0.5rem 0.5rem;
+  border-radius: 0 0 var(--radius) var(--radius);
 }
 
 .card-list li:only-child button {
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
 }
 
 .card-list button:hover {
@@ -696,8 +723,8 @@ ul.card > li + li {
   margin-bottom: var(--space-3);
   padding: 0.6rem var(--space-2);
   border-radius: var(--radius);
-  background: var(--color-bar);
-  color: #fff;
+  background: var(--color-ink-panel);
+  color: var(--color-on-ink-panel);
   font-size: 1rem;
   line-height: 1.4;
 }
@@ -1119,6 +1146,35 @@ ul.card > li + li {
   justify-content: flex-end;
 }
 
+.ai-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-block: var(--space-2);
+  padding: 0.85rem var(--space-2);
+  border: 2px solid var(--color-control);
+  border-radius: var(--radius);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-consent:has(:checked) {
+  border-color: var(--color-ok);
+  background: var(--color-ok-soft);
+}
+
+.ai-consent input {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--color-ok);
+}
+
+.ai-dialog .button.primary:disabled {
+  cursor: not-allowed;
+}
+
 .ai-dialog summary {
   cursor: pointer;
 }
@@ -1233,13 +1289,13 @@ ul.card > li + li {
   color: inherit;
   padding: 0.3rem 0.5rem;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius);
 }
 
 .reference-states .state {
   align-self: flex-start;
   padding: 0 0.5rem;
-  border-radius: 4px;
+  border-radius: var(--radius);
   color: var(--color-text);
 }
 
@@ -1263,4 +1319,10 @@ ul.card > li + li {
 /* Açık modda kâğıt dokusu. 0.7 gücünü, baseFrequency tanelerin inceliğini belirler. */
 :root:not([data-theme="dark"]) body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='k'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.27 0 0 0 0 0.15 0.7 0 0 0 -0.27'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23k)'/%3E%3C/svg%3E");
+}
+
+/* Karanlık modda kâğıt yerine seyrek nokta dokusu */
+:root[data-theme="dark"] body {
+  background-image: radial-gradient(circle, rgb(255 255 255 / 5%) 1px, transparent 1px);
+  background-size: 9px 9px;
 }

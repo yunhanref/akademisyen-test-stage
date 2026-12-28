@@ -190,7 +190,7 @@ export function Review({
             <div role="alert">
               <h1>Belge açılamadı</h1>
               <p>{error}</p>
-              <a href="#/">Belgelere dön</a>
+              <a href="#/belgeler">Belgelere dön</a>
             </div>
           ) : (
             <p role="status">Belge açılıyor…</p>

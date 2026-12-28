@@ -6,9 +6,10 @@
 
 | Karar | Gerekçe |
 |---|---|
-| Koyu lacivert yan alan | Uzun belgede yön bulmayı metinden ayırır |
+| Açık temada kâğıt ve mürekkep, karanlık temada kömür ve sarı | Kullanıcının verdiği örnek site (avenoxai.github.io/sifirdan) baz alındı; iki temanın paleti ayrı |
+| Site ana menüyle açılır | Uygulamanın ne yaptığını ve ilk adımı gösterir; soldaki uygulama adı buraya döner |
 | Fosforlu sarı yalnızca seçim ve bulguda | Akademik okumada işaretleme alışkanlığı; dikkat tek yere çekilir |
-| Atkinson Hyperlegible Next | Benzer harfleri ayırt etmek için tasarlandı, Türkçe karakterleri var, uygulamayla birlikte gelir |
+| Başlıklarda Fraunces, metinde Schibsted Grotesk | Örnek sitenin yazı tipleri; Türkçe karakterleri var, uygulamayla birlikte gelir |
 | "Metinde" ve "Dayanak" yan yana | Kullanıcı bulguya inanmak zorunda kalmaz, karşılaştırır |
 | Önem ve durum yazıyla da verilir | Renk tek başına anlam taşımaz |
 | Sağ panel sekmeli: Bulgular, Kaynaklar, Stil, Belge | Aynı anda tek konu görünür; her konu beyaz kartlarla ayrılır |

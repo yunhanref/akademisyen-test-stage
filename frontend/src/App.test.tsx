@@ -63,7 +63,8 @@ function server(handler: Handler = () => undefined, documents: unknown[] = [deta
 }
 
 beforeEach(() => {
-  window.location.hash = "";
+  window.location.hash = "#/belgeler";
+  window.scrollTo = vi.fn();
   Element.prototype.scrollIntoView = vi.fn();
 });
 
@@ -231,7 +232,7 @@ test("belgeyi yalnızca onaydan sonra siler", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Sil" }));
   expect(deletions()).toBe(0);
   fireEvent.click(screen.getByRole("button", { name: "Kalıcı olarak sil" }));
-  await waitFor(() => expect(window.location.hash).toBe("#/"));
+  await waitFor(() => expect(window.location.hash).toBe("#/belgeler"));
   expect(deletions()).toBe(1);
 });
 
@@ -840,7 +841,12 @@ test("yapay zekâya yalnızca pencerede onaylanınca gönderir", async () => {
   expect(posts()).toHaveLength(0);
 
   fireEvent.click(await ask());
-  fireEvent.click(await screen.findByRole("button", { name: "Kabul et ve gönder" }));
+  const send = await screen.findByRole("button", { name: "Gönder" });
+  fireEvent.click(send);
+  expect(send.hasAttribute("disabled")).toBe(true);
+  expect(posts()).toHaveLength(0);
+  fireEvent.click(screen.getByRole("checkbox", { name: /kabul ediyorum/ }));
+  fireEvent.click(send);
   expect(await screen.findByText("Yöntem anlatılmamış.")).toBeTruthy();
   expect(screen.getByText(/Yapay zekâ yorumu ·/)).toBeTruthy();
   expect(posts().map(([url, init]) => [url, init!.body])).toEqual([
@@ -891,7 +897,8 @@ test("hazır soruyu onaydan sonra sorar ve bulunan yeri işaretler", async () =>
   click("İncele: Akademik dili incele");
   expect(await screen.findByText("Gidecek metin.")).toBeTruthy();
   expect(mock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
-  click("Kabul et ve gönder");
+  fireEvent.click(screen.getByRole("checkbox", { name: /kabul ediyorum/ }));
+  click("Gönder");
   expect(await screen.findByText(/Ölçü verin/)).toBeTruthy();
   await waitFor(() => expect(document.querySelector("dialog")).toBeNull());
 
@@ -994,4 +1001,17 @@ test("karanlık mod düğmesi temayı değiştirir ve saklar", async () => {
   click("Açık mod");
   expect(document.documentElement.dataset.theme).toBe("light");
   expect(localStorage.getItem("theme")).toBe("light");
+});
+
+test("site ana menüyle açılır, uygulamanın adı ana menüye götürür", async () => {
+  window.location.hash = "";
+  server();
+  render(<App />);
+  expect(await screen.findByRole("heading", { level: 1, name: "Deneme" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Belge yükle" }).getAttribute("href")).toBe("#/belgeler");
+  expect(screen.getByRole("link", { name: /Çalışma/ }).getAttribute("href")).toBe("#/belge/1");
+  fireEvent.click(screen.getByRole("button", { name: "Animasyonu durdur" }));
+  expect(screen.getByRole("button", { name: "Animasyonu oynat" })).toBeTruthy();
+  const brand = document.querySelector(".brand")!;
+  expect([brand.getAttribute("href"), brand.getAttribute("aria-current")]).toEqual(["#/", "page"]);
 });

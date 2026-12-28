@@ -46,7 +46,7 @@ export function DocumentPanel({
   async function remove() {
     try {
       await deleteDocument(document.id);
-      window.location.hash = "#/";
+      window.location.hash = "#/belgeler";
     } catch (reason) {
       setConfirming(false);
       onError(messageOf(reason));
