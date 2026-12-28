@@ -4,8 +4,8 @@
 
 | Özellik | Çözdüğü problem | Yöntem | Alfa |
 |---|---|---|---|
-| Literatür tarama | Eleme süresi | Veri kaynakları + YZ ile sorgu ve sıralama gerekçesi | ✓ |
-| YZ kullanım analizi | Dayanağı belirsiz YZ puanları | Dilsel ölçümler + YZ açıklaması; yalnızca risk düzeyi | ✓ |
+| Literatür tarama | Eleme süresi | Veri kaynakları + YZ ile arama sözcükleri ve karşılaştırma | ✓ |
+| YZ kullanım analizi | Dayanağı belirsiz YZ puanları | Bilgisayarda yapılan dilsel ölçümler, YZ modeli yok; yalnızca benzerlik düzeyi | ✓ |
 | Kural denetimi | Kurumlar arası farklı kurallar | Kesin kural; serbest metin kuralında YZ | ✓ |
 | Bilgi doğrulama | Dayanaksız ve uydurma bilgi | Veri kaynakları + YZ karşılaştırması | ✓ |
 | Kaynakça ve atıf | Uyumsuz, eksik kaynaklar | Kesin kural + veri kaynakları | ✓ |

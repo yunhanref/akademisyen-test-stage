@@ -1,9 +1,10 @@
 import { ThemeToggle } from "./ThemeToggle";
 
-type Place = "home" | "documents" | "institutions";
+type Place = "home" | "documents" | "literature" | "institutions";
 
 const LINKS: [Place, string, string][] = [
   ["documents", "#/belgeler", "Belgeler"],
+  ["literature", "#/literatur", "Literatür"],
   ["institutions", "#/kurumlar", "Kurumlar"],
 ];
 

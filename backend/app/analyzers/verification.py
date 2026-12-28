@@ -110,7 +110,7 @@ def _search(fields: dict[str, Any], client: SourceClient) -> tuple[SourceRecord 
         lambda: client.openalex_search(fields["title"]),
     ):
         try:
-            matches = [record for record in search() if _is_same_work(fields, record)]
+            matches = [record for record in search() if is_same_work(fields, record)]
         except SourceUnavailable:
             reached_all = False
             continue
@@ -119,7 +119,7 @@ def _search(fields: dict[str, Any], client: SourceClient) -> tuple[SourceRecord 
     return None, reached_all
 
 
-def _is_same_work(fields: dict[str, Any], record: SourceRecord) -> bool:
+def is_same_work(fields: dict[str, Any], record: SourceRecord) -> bool:
     """Aynı başlık yetmez: "Editorial" gibi başlıklar yinelenir."""
     if _title_score(fields["title"], record.title) < SAME_TITLE:
         return False

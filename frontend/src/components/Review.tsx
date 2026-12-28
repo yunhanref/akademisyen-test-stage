@@ -35,6 +35,7 @@ import {
   sourceLabel,
   SourcesPanel,
 } from "./AuditPanel";
+import { claimRows, ClaimsPanel, useClaims, type ClaimRow } from "./ClaimsPanel";
 import { ConversionPanel, ConvertedEntry, VIEW_NAMES } from "./ConversionPanel";
 import { DocumentPanel } from "./DocumentPanel";
 import {
@@ -48,6 +49,7 @@ import {
 import { InstitutionPanel, isAiRule, useRuleReport, type RuleFocus } from "./InstitutionPanel";
 import { PanelTabs, type PanelTab } from "./PanelTabs";
 import { Sidebar } from "./Sidebar";
+import { UsagePanel, useUsage } from "./UsagePanel";
 
 /** Bölüm başlığı olabilecek satır: kısa, cümle gibi bitmiyor ve kaynakça kaydı değil. */
 const canBeHeading = (text: string) =>
@@ -84,6 +86,10 @@ export function Review({
   const [tab, setTab] = useState(initialTab);
   const [ruleFocus, setRuleFocus] = useState<RuleFocus | null>(null);
   const [aiFocus, setAiFocus] = useState<AiFocus | null>(null);
+  /** Metinde bakılan iddia */
+  const [claimFocus, setClaimFocus] = useState<string | null>(null);
+  /** YZ analizinde bakılan kalıp ifadenin yeri */
+  const [phraseFocus, setPhraseFocus] = useState<number | null>(null);
   const [conversion, setConversion] = useState<Conversion | null>(null);
   const [conversionError, setConversionError] = useState<string | null>(null);
   const [active, setActive] = useState<number | null>(null);
@@ -157,7 +163,7 @@ export function Review({
 
   // Bulgular ve bölümler özgün metne göredir; IEEE'de numaralar değişmiş olabilir.
   const textView =
-    mode.kind === "view" && !ruleFocus && !aiFocus && detail?.audit.references.length
+    mode.kind === "view" && !ruleFocus && !aiFocus && !claimFocus && phraseFocus === null && detail?.audit.references.length
       ? detail.text_view
       : "original";
 
@@ -178,6 +184,8 @@ export function Review({
 
   const rules = useRuleReport(detail, tab === "institution" || tab === "ai");
   const ai = useAiTasks(detail, tab === "ai");
+  const claims = useClaims(detail, tab === "claims");
+  const usage = useUsage(detail, tab === "usage");
 
   const slice = useMemo(() => makeSlicer(detail?.text ?? ""), [detail?.text]);
 
@@ -233,6 +241,8 @@ export function Review({
     setError(null);
     setRuleFocus(null);
     setAiFocus(null);
+    setClaimFocus(null);
+    setPhraseFocus(null);
     setMode(next);
   }
 
@@ -422,6 +432,45 @@ export function Review({
       )
       .sort((a, b) => a.start - b.start);
 
+  /** Bakılması gereken iddialar; destekleniyorsa veya sonuç yoksa yalnızca seçilince işaretlenir. */
+  const claimMarks = () => {
+    const all = claimRows(claims.claims)
+      .filter(
+        ({ key, kind }) =>
+          key === claimFocus || ["contradicts", "partial", "uncited"].includes(kind),
+      )
+      .map((row) => ({
+        start: row.start,
+        end: row.end,
+        selected: row.key === claimFocus,
+        title: `${row.name}: ${row.reason}`,
+        onSelect: () => setClaimFocus(row.key),
+      }));
+    // Aynı cümlenin birkaç kaynağı varsa seçilen, yoksa en önemli sonuç görünür.
+    return all.sort((a, b) => a.start - b.start || Number(b.selected) - Number(a.selected));
+  };
+
+  function showClaim(row: ClaimRow) {
+    setClaimFocus(row.key);
+    scrollToMark(row.start);
+  }
+
+  /** Seçilen bölümün kalıp ifadeleri; olağan sayıdaysa yalnızca bakılan işaretlenir. */
+  const phraseMarks = () => {
+    const many = usage.section?.signs.some((sign) => sign.key === "phrases" && sign.flagged);
+    return (usage.section?.phrases ?? [])
+      .flatMap(({ phrase, places }) => places.map((place) => ({ ...place, phrase })))
+      .filter(({ start }) => many || start === phraseFocus)
+      .map(({ start, end, phrase }) => ({
+        start,
+        end,
+        selected: start === phraseFocus,
+        title: `Kalıp ifade: ${phrase}`,
+        onSelect: () => setPhraseFocus(start),
+      }))
+      .sort((a, b) => a.start - b.start);
+  };
+
   interface Mark extends TextRange {
     selected: boolean;
     className?: string;
@@ -438,7 +487,11 @@ export function Review({
         ? ruleMarks()
         : tab === "ai"
           ? aiMarks()
-          : sources;
+          : tab === "claims"
+            ? claimMarks()
+            : tab === "usage"
+              ? phraseMarks()
+              : sources;
 
   /** Metni işaretleriyle birlikte gösterir. */
   function marked(range: TextRange) {
@@ -864,6 +917,17 @@ export function Review({
                   }
                 />
               )}
+              {viewing && tab === "claims" && (
+                <ClaimsPanel
+                  documentId={id}
+                  claims={claims.claims}
+                  error={claims.error}
+                  focus={claimFocus}
+                  textOf={slice}
+                  onFocus={showClaim}
+                  onClaims={claims.replace}
+                />
+              )}
               {viewing &&
                 tab === "style" &&
                 (audit.references.length ? (
@@ -916,6 +980,23 @@ export function Review({
                   onRuleFocus={showPlace}
                   onDocument={setDetail}
                   onAudit={(audit) => setDetail((old) => old && { ...old, audit })}
+                />
+              )}
+              {viewing && tab === "usage" && (
+                <UsagePanel
+                  usage={usage.usage}
+                  error={usage.error}
+                  section={usage.section}
+                  focus={phraseFocus}
+                  onChoose={(start) => {
+                    setPhraseFocus(null);
+                    usage.choose(start);
+                    document.getElementById(`bolum-${start}`)?.scrollIntoView();
+                  }}
+                  onFocus={({ start }) => {
+                    setPhraseFocus(start);
+                    scrollToMark(start);
+                  }}
                 />
               )}
               {viewing && tab === "document" && (

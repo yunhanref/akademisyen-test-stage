@@ -1169,3 +1169,337 @@ test("belgeyi listeden ancak onaydan sonra kaldırır", async () => {
   expect(document.querySelector("dialog")).toBeNull();
   expect(deleted().map(([url]) => url)).toEqual(["/api/documents/1", "/api/documents/1"]);
 });
+
+test("istek sürerken ilerleme ve geçen süre görünür", async () => {
+  allowDialogs();
+  window.location.hash = "#/belge/1";
+  const item = (section: number) => ({
+    task: "language",
+    section,
+    rule_id: null,
+    question: "Dil?",
+    label: `Bölüm ${section}`,
+    text: "Metin.",
+    word_count: 1,
+    fingerprint: `iz-${section}`,
+  });
+  const answers: ((response: Response) => void)[] = [];
+  const mock = ruleServer((url) => {
+    if (url === "/api/documents/1") return Response.json(detail);
+    if (url.endsWith("/ai-tasks")) return Response.json([]);
+    if (url.endsWith("/ai-general")) {
+      return Response.json({ configured: true, items: [item(1), item(2)] });
+    }
+    return undefined;
+  });
+  const respond = mock.getMockImplementation()!;
+  mock.mockImplementation((url, init) =>
+    init?.method === "POST" ? new Promise((resolve) => answers.push(resolve)) : respond(url, init),
+  );
+  render(<App />);
+  await openTab("Yapay zekâ");
+  click("Genel denetimi başlat");
+  await screen.findByText(/2 soru sırayla/);
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  consent();
+  click("Gönder");
+  const bar = (await screen.findByRole("progressbar")) as HTMLProgressElement;
+  expect([bar.value, bar.max]).toEqual([0, 2]);
+  await waitFor(() => expect(screen.getByRole("timer").textContent).toBe("1 sn"), { timeout: 2500 });
+  answers[0]!(Response.json({ key: "language", question: "", options: [] }));
+  await waitFor(() => expect(bar.value).toBe(1));
+  await waitFor(() => expect(answers).toHaveLength(2));
+  answers[1]!(Response.json({ key: "language", question: "", options: [] }));
+  await waitFor(() => expect(document.querySelector("dialog")).toBeNull());
+});
+
+const publication = {
+  id: "W1",
+  title: "Uyku ve başarı",
+  authors: ["Ayşe Kaya"],
+  year: 2021,
+  venue: "Dergi",
+  type: "article",
+  language: "tr",
+  citations: 3,
+  url: "https://doi.org/10.1/a",
+  pdf_url: null,
+  open_access: false,
+  reference_count: 0,
+  has_abstract: true,
+  retracted: false,
+  found_by: ["Türkçe sözcükler"],
+  title_words: ["uyku"],
+};
+const publications = [
+  publication,
+  { ...publication, id: "W2", title: "Sleep", language: "en", citations: 90, open_access: true },
+  { ...publication, id: "W3", title: "Özetsiz", has_abstract: false },
+];
+
+test("önerilen sözcüklerle yayın arar ve seçilenleri karşılaştırır", async () => {
+  allowDialogs();
+  window.location.hash = "#/literatur";
+  const preview = {
+    provider: "Google Gemini",
+    model: "deneme",
+    configured: true,
+    section: "Araştırma konunuz",
+    instruction: "Sözcükler?",
+    text: "Uyku ve başarı",
+    word_count: 3,
+    fingerprint: "iz",
+  };
+  const cell = (text: string, supported = true) => ({ text, quote: "", supported });
+  const row = { ...publication, cells: null };
+  const cells = {
+    purpose: cell("Uykuyu incelemek"),
+    method: cell(""),
+    sample: cell("40 kişi", false),
+    finding: cell("Başarı düştü"),
+  };
+  const sent = vi.fn();
+  server((url, init) => {
+    if (!url.startsWith("/api/literature")) return undefined;
+    if (url.endsWith("/preview")) return Response.json(preview);
+    sent(url, JSON.parse(String(init.body)));
+    if (url.endsWith("/queries")) return Response.json({ turkish: "uyku", english: "sleep" });
+    if (url.endsWith("/search")) return Response.json({ publications, merged: 1, failed: [] });
+    return Response.json([{ ...row, cells }, { ...row, id: "W2" }]);
+  });
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText("Araştırma konunuz"), {
+    target: { value: "Uyku ve başarı" },
+  });
+  click("Yayın ara");
+  expect((await screen.findByRole("alert")).textContent).toContain("En az bir dilde");
+
+  click("Arama sözcüklerini öner");
+  await screen.findByText("Sözcükler?");
+  expect(sent).not.toHaveBeenCalled();
+  consent();
+  click("Gönder");
+  await waitFor(() =>
+    expect((screen.getByLabelText("Türkçe arama sözcükleri") as HTMLInputElement).value).toBe(
+      "uyku",
+    ),
+  );
+  click("Yayın ara");
+  await screen.findByText("3 yayın bulundu");
+  expect(sent.mock.lastCall).toEqual([
+    "/api/literature/search",
+    { topic: "Uyku ve başarı", turkish: "uyku", english: "sleep", since: null },
+  ]);
+  expect(screen.queryByRole("checkbox", { name: /Özetsiz/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Karşılaştır" })).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: /Uyku ve başarı/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Sleep/ }));
+  click("Karşılaştır");
+  await screen.findByText("Sözcükler?");
+  consent();
+  click("Gönder");
+  await screen.findByRole("table");
+  expect(sent.mock.lastCall![1]).toEqual({ ids: ["W1", "W2"], fingerprint: "iz" });
+  expect(screen.getByText("Özette belirtilmemiş")).toBeTruthy();
+  expect(screen.getAllByText("Dayanağı özette bulunamadı")).toHaveLength(1);
+  expect(screen.getAllByText("Yapay zekâ bu yayını yanıtlamadı")).toHaveLength(4);
+});
+
+test("yayınları süzer, sıralar ve az sonuçta süreyi uzatmayı önerir", async () => {
+  window.location.hash = "#/literatur";
+  const years: unknown[] = [];
+  server((url, init) => {
+    if (!url.endsWith("/search")) return undefined;
+    years.push(JSON.parse(String(init.body)).since);
+    return Response.json({ publications, merged: 0, failed: ["konu cümlesi"] });
+  });
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText("İngilizce arama sözcükleri"), {
+    target: { value: "sleep" },
+  });
+  fireEvent.change(screen.getByLabelText("Yayın yılı"), { target: { value: "2" } });
+  click("Yayın ara");
+  expect((await screen.findByText(/yanıt vermedi/)).textContent).toContain("konu cümlesi");
+  const titles = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+  fireEvent.change(screen.getByLabelText("Sırala"), { target: { value: "citations" } });
+  expect(titles()[0]).toBe("Sleep");
+  fireEvent.change(screen.getByLabelText("Dil"), { target: { value: "Türkçe" } });
+  expect(titles()).toEqual(["Uyku ve başarı", "Özetsiz"]);
+  fireEvent.click(screen.getByLabelText("Yalnızca açık erişim"));
+  expect(screen.getByText("Süzgeçlere uyan yayın yok.")).toBeTruthy();
+  click("Bütün yıllarda ara");
+  await waitFor(() => expect(years).toEqual([new Date().getFullYear() - 1, null]));
+});
+
+test("iddiaları onaydan sonra denetler, dayanağını gösterir ve atıfsız iddiayı literatüre taşır", async () => {
+  window.location.hash = "#/belge/1";
+  const pair = {
+    start: 5,
+    end: 20,
+    reference_id: 3,
+    label: "Kaya, 2020",
+    status: "waiting",
+    reason: "",
+    quote: "",
+    url: "https://doi.org/10.1/a",
+  };
+  const missing = {
+    ...pair,
+    reference_id: 4,
+    label: "Ak, 2015",
+    status: "not_assessable",
+    reason: "Kaynağın özeti OpenAlex'te yok.",
+    url: null,
+  };
+  const base = { cited_sentences: 1, uncited: [], unmatched: 1, chunks: 1, searched: 0 };
+  const before = { ...base, pairs: [pair, missing] };
+  const compared = {
+    ...before,
+    pairs: [{ ...pair, status: "partial", reason: "Bir kısmı var.", quote: "özetten söz" }, missing],
+  };
+  const done = {
+    ...compared,
+    searched: 1,
+    uncited: [{ start: 28, end: text.length, reason: "Dayanağı yok." }],
+  };
+  const request = (kind: string) => ({
+    kind,
+    marks: [`${kind}-iz`],
+    label: "Yöntem",
+    pairs: kind === "compare" ? 1 : 0,
+    text: `${kind} metni`,
+    word_count: 2,
+    fingerprint: `${kind}-onay`,
+  });
+  let searchFails = true;
+  const mock = server((url, init) => {
+    if (!url.includes("/claims")) return undefined;
+    if (url.endsWith("/claims") || url.endsWith("/abstracts")) return Response.json(before);
+    if (init.method !== "POST") {
+      return Response.json({
+        configured: true,
+        items: [request("compare"), request("uncited")],
+        without_abstract: 1,
+        unchecked: 0,
+      });
+    }
+    if (JSON.parse(init.body as string).kind === "compare") return Response.json(compared);
+    if (!searchFails) return Response.json(done);
+    searchFails = false;
+    return Response.json({ detail: "Sınır doldu." }, { status: 502 });
+  });
+  const sent = () =>
+    mock.mock.calls.filter(([url, init]) => url.endsWith("/requests") && init?.method === "POST");
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  render(<App />);
+  await openTab("İddialar");
+  expect(await screen.findByText(/1 atıflı cümle bulundu/)).toBeTruthy();
+  click("Kalanları denetle");
+  expect(await screen.findByText(/1 eşleşmenin cümlesi/)).toBeTruthy();
+  expect(screen.getByText(/1 eşleşmede kaynağın özeti bulunamadı/)).toBeTruthy();
+  expect(screen.getByText("compare metni")).toBeTruthy();
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: "Gönder" });
+  expect(button.disabled).toBe(true);
+  expect(sent()).toHaveLength(0);
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(button);
+  expect(await screen.findByText(/2 istekten 1 tanesi yanıtlandı. Sınır doldu/)).toBeTruthy();
+  // Yanıtı alınan istek yeniden gönderilmez.
+  click("Gönder");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(sent().map(([, init]) => JSON.parse(init!.body as string).fingerprint)).toEqual([
+    "compare-onay",
+    "uncited-onay",
+    "uncited-onay",
+  ]);
+  expect(screen.queryByRole("button", { name: "Kalanları denetle" })).toBeNull();
+  expect(screen.getByText("özetten söz")).toBeTruthy();
+  // Değerlendirilemeyen eşleşme metinde işaretlenmez.
+  expect(document.querySelectorAll(".paper mark")).toHaveLength(2);
+
+  click("Atıfsız iddia 1");
+  expect(screen.queryByText("özetten söz")).toBeNull();
+  fireEvent.click(document.querySelector(".paper mark")!);
+  expect(await screen.findByText("özetten söz")).toBeTruthy();
+  expect(document.querySelector(".paper mark.selected")?.textContent).toBe("Kısa bir metin.");
+
+  click("Literatürde ara: Daha uzun metin.");
+  const topic = await screen.findByLabelText<HTMLInputElement>("Araştırma konunuz");
+  expect(topic.value).toBe("Daha uzun metin.");
+  expect(mock.mock.calls.some(([url]) => url.startsWith("/api/literature"))).toBe(false);
+});
+
+test("YZ analizi düzeyi uyarıyla gösterir, kalıpları metinde sırayla bulur", async () => {
+  window.location.hash = "#/belge/1";
+  const sign = (key: string, flagged: boolean) => ({ key, flagged, value: 0.2, limit: 0.41 });
+  const mock = server((url) =>
+    url.endsWith("/ai-usage")
+      ? Response.json({
+          supported: true,
+          min_words: 300,
+          sections: [
+            {
+              start: 21,
+              heading: "Kısa bölüm",
+              words: 40,
+              level: null,
+              signs: [],
+              usual_length: [0, 0],
+              phrases: [],
+            },
+            {
+              start: 0,
+              heading: "Uzun bölüm",
+              words: 1200,
+              level: "medium",
+              signs: [sign("variation", true), sign("variety", false), sign("phrases", true)],
+              usual_length: [18, 20],
+              phrases: [
+                {
+                  phrase: "metin",
+                  places: [
+                    { start: 14, end: 19 },
+                    { start: 39, end: 44 },
+                  ],
+                },
+              ],
+            },
+          ],
+        })
+      : undefined,
+  );
+  render(<App />);
+  await openTab("YZ analizi");
+  expect(await screen.findByText(/kanıt değildir/)).toBeTruthy();
+  // Düzeyi olan bölüm açık gelir.
+  expect(await screen.findByText(/3 göstergeden 2 tanesi/)).toBeTruthy();
+  expect(screen.getByText(/Cümlelerin yarısı 18-20 kelime. Değişkenlik 0,2; 0,41 altı/)).toBeTruthy();
+  expect(document.querySelectorAll(".paper mark")).toHaveLength(2);
+  const selected = () => document.querySelector(".paper mark.selected")?.getAttribute("data-start");
+  click("metin 2");
+  expect(selected()).toBe("14");
+  click("metin 1 / 2");
+  expect(selected()).toBe("39");
+  fireEvent.click(screen.getByRole("button", { name: /Kısa bölüm/ }));
+  expect(screen.getByText(/düzey üretilmedi/)).toBeTruthy();
+  expect(document.querySelector(".paper mark")).toBeNull();
+  expect(mock.mock.calls.every(([, init]) => (init?.method ?? "GET") === "GET")).toBe(true);
+});
+
+test("YZ analizi Türkçe olmayan belgede düzey üretmez", async () => {
+  window.location.hash = "#/belge/1";
+  server((url) =>
+    url.endsWith("/ai-usage")
+      ? Response.json({ supported: false, min_words: 300, sections: [] })
+      : undefined,
+  );
+  render(<App />);
+  await openTab("YZ analizi");
+  expect(await screen.findByText(/yalnızca Türkçe belgelerde/)).toBeTruthy();
+  expect(screen.queryByText(/benzerlik/)).toBeNull();
+});

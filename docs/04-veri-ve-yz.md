@@ -36,12 +36,28 @@ Tartışmalı sorularda modelin kararı denemeden denemeye değişebildi. Bu yü
 | Hazır sorular: özet, giriş ile sonuç, akademik dil | Yalnızca ilgili bölümler | Alıntı metinde aranır; emin olunmayan "belirsiz" sayılır |
 | Serbest metinli kurum kuralı | Kural ve bölümü | Alıntı metinde aranır |
 | Kılavuzdan kural çıkarma | Kılavuz metni | Dayanak cümle kılavuzda, kuraldaki sayılar dayanak cümlede aranır; bulunamayan işaretlenir, insan onaylar |
-| İddia çıkarma | Belge | İddia cümlesi belgede aranır |
-| İddia–kaynak karşılaştırma | İddia ve kaynağın özeti | Yalnızca verilen özete dayanır; özet yoksa model çağrılmaz |
-| YZ kullanım açıklaması | Ölçümler ve metin | Kesin hüküm yok, yöntem belirtilir |
-| Tarama sorgusu ve sıralama gerekçesi | Konu, bulunan yayınlar | Model yayın ekleyemez, yalnızca verilenleri sıralar |
+| Atıfsız iddia bulma | Ana metin; kapak, özet, teşekkür, kaynakça ve ekler gitmez | Cümle belgede aranır; bulunmayan veya atıf taşıyan cümle gösterilmez |
+| İddia–kaynak karşılaştırma | Atıflı cümle ve kaynağın özeti, istek başına en çok 5 çift | Yalnızca verilen özete dayanır, özet yoksa model çağrılmaz; dayanak özette bulunamazsa sonuç "değerlendirilemiyor" olur |
+| Literatür arama sözcükleri | Yalnızca konu cümlesi | Kullanıcı düzenler; model yayın önermez, sıralamaya karışmaz |
+| Yayın karşılaştırma tablosu | Seçilen yayınların başlığı ve özeti | Dayanak cümle ve sayılar o yayının özetinde aranır; özette olmayan bilgi boş kalır |
 
 "Genel denetim" ayrı bir istem değildir. Henüz yanıtı olmayan hazır soruları ve kurum kurallarını tek onayla sırayla gönderir, künye doğrulamayı başlatır. Pencere gidecek metinlerin hepsini gösterir; yarıda kalırsa yalnızca kalanlar yeniden gönderilir.
+
+### YZ kullanım analizi: yapay zekâ kullanılmaz
+
+Ölçüm bu bilgisayarda sayma ve basit istatistikle yapılır. Metin gönderilmez, aynı metin hep aynı sonucu verir.
+
+| Gösterge | Nasıl ölçülür? | Dikkat sınırı |
+|---|---|---|
+| Cümle uzunluğu değişkenliği | Cümle uzunluklarının standart sapması / ortalaması | 0,41 altı |
+| Kelime çeşitliliği | 100 kelimede, ilk 5 harfine göre farklı kelime sayısı | 76 üstü |
+| Kalıp ifade | 1000 kelimede, elle hazırlanmış 36 kalıbın geçme sayısı | 12,5 üstü |
+
+- Ana bölümler alt bölümleriyle ölçülür. 0-1 gösterge düşük, 2 orta, 3 yüksek benzerliktir. 300 kelimeden kısa bölümde düzey üretilmez, belgenin bütününe puan verilmez.
+- Kapak, özet, kaynakça, ekler, atıflar ve doğrudan alıntılar sayılmaz. Türkçe olmayan belge ölçülmez.
+- **Sınırlar:** 2020-2021 tarihli altı Türkçe makalenin yaklaşık 400 kelimelik 71 parçasından, her sınırı parçaların onda biri aşacak biçimde seçildi.
+- **Yanılma:** Her makale, sınırları öteki beşinden belirlenerek sınandı. 71 insan parçasının 51'i hiç, 16'sı bir, 4'ü iki göstergeye takıldı; yani 4'ü "orta", hiçbiri "yüksek" çıkmadı. Gemini'ye yazdırılan 6 metnin 14 parçasından 8'i "orta", 6'sı "yüksek" çıktı.
+- **Bu bir başarı oranı değildir.** Makale sayısı az, yapay zekâ metinleri tek model ve tek istemden. Kalıp listesi bu metinler görüldükten sonra düzenlendi. Başka modelin yazdığı veya elle düzeltilmiş metin düşük çıkabilir.
 
 ### Teknik notlar
 

@@ -375,6 +375,97 @@ export interface GeneralItem {
 export const previewGeneral = (id: number) =>
   request<{ configured: boolean; items: GeneralItem[] }>(`/documents/${id}/ai-general`);
 
+// --- Bilgi doğrulama ---------------------------------------------------------
+
+/** `unchecked`: kaynağa ulaşılamadı, `waiting`: henüz denetlenmedi */
+export type PairStatus =
+  | "supported"
+  | "partial"
+  | "contradicts"
+  | "not_assessable"
+  | "unchecked"
+  | "waiting";
+
+export interface Claims {
+  cited_sentences: number;
+  /** Atıflı cümle ve kaynaklarından biri */
+  pairs: (TextRange & {
+    reference_id: number;
+    label: string;
+    status: PairStatus;
+    reason: string;
+    /** Özetten, sonucun dayandığı yer */
+    quote: string;
+    url: string | null;
+  })[];
+  uncited: (TextRange & { reason: string })[];
+  /** Kaynakçada karşılığı bulunamayan atıflar */
+  unmatched: number;
+  /** Atıfsız iddia için incelenecek ve incelenmiş metin parçası */
+  chunks: number;
+  searched: number;
+}
+
+/** Henüz yanıtı olmayan tek istek */
+export interface ClaimRequest {
+  kind: "compare" | "uncited";
+  marks: string[];
+  label: string;
+  pairs: number;
+  text: string;
+  word_count: number;
+  fingerprint: string;
+}
+
+/** Dışarı hiçbir şey göndermez. */
+export const fetchClaims = (id: number) => request<Claims>(`/documents/${id}/claims`);
+/** Kaynakların özetlerini alır; OpenAlex'e yalnızca DOI veya başlık gider. */
+export const fetchClaimSources = (id: number) =>
+  request<Claims>(`/documents/${id}/claims/abstracts`, "POST");
+/** Dışarı hiçbir şey göndermez. */
+export const previewClaims = (id: number) =>
+  request<{
+    configured: boolean;
+    items: ClaimRequest[];
+    without_abstract: number;
+    unchecked: number;
+  }>(`/documents/${id}/claims/requests`);
+/** Pencerede onaylanan metni Gemini'ye gönderir. */
+export const sendClaimRequest = (id: number, { kind, marks, fingerprint }: ClaimRequest) =>
+  request<Claims>(`/documents/${id}/claims/requests`, "POST", { kind, marks, fingerprint });
+
+// --- YZ kullanım analizi -----------------------------------------------------
+
+export interface UsageSign {
+  /** Cümle uzunluğu değişkenliği, kelime çeşitliliği, kalıp ifade sıklığı */
+  key: "variation" | "variety" | "phrases";
+  flagged: boolean;
+  value: number;
+  limit: number;
+}
+
+export interface SectionUsage {
+  start: number;
+  heading: string;
+  words: number;
+  /** Bölüm kısaysa boştur, düzey üretilmez. */
+  level: "low" | "medium" | "high" | null;
+  signs: UsageSign[];
+  /** Cümlelerin yarısının bulunduğu kelime aralığı */
+  usual_length: [number, number];
+  phrases: { phrase: string; places: TextRange[] }[];
+}
+
+export interface Usage {
+  /** Belge Türkçe değilse ölçülmez. */
+  supported: boolean;
+  min_words: number;
+  sections: SectionUsage[];
+}
+
+/** Ölçüm bu bilgisayarda yapılır, dışarı hiçbir şey gönderilmez. */
+export const fetchUsage = (id: number) => request<Usage>(`/documents/${id}/ai-usage`);
+
 // --- Yazım kılavuzu ----------------------------------------------------------
 
 export interface GuideDraft {
@@ -422,3 +513,76 @@ export const acceptDrafts = (profileId: number, drafts: { id: number; rule: Rule
   });
 export const rejectDraft = (profileId: number, draftId: number) =>
   request<Guide>(`/profiles/${profileId}/guide/drafts/${draftId}`, "DELETE");
+
+// --- Literatür tarama --------------------------------------------------------
+
+export interface Publication {
+  id: string;
+  title: string;
+  authors: string[];
+  year: number | null;
+  venue: string | null;
+  type: string;
+  language: string | null;
+  citations: number;
+  url: string;
+  pdf_url: string | null;
+  open_access: boolean;
+  reference_count: number;
+  has_abstract: boolean;
+  retracted: boolean;
+  /** Sıralamanın gerekçesi: bulunduğu aramalar ve başlıkta geçen arama sözcükleri */
+  found_by: string[];
+  title_words: string[];
+}
+
+export interface LiteratureResult {
+  publications: Publication[];
+  /** Birleştirilen tekrar sayısı */
+  merged: number;
+  /** Yanıt vermeyen aramalar */
+  failed: string[];
+}
+
+export interface PublicationReferences {
+  total: number;
+  publications: Pick<Publication, "title" | "authors" | "year" | "url">[];
+}
+
+export interface CompareCell {
+  /** Özette belirtilmemişse boş */
+  text: string;
+  quote: string;
+  /** Alıntı ve sayılar özette bulundu */
+  supported: boolean;
+}
+
+export interface CompareRow extends Pick<Publication, "id" | "title" | "authors" | "year" | "url"> {
+  /** Yanıtta bu yayın yoksa boştur. */
+  cells: Record<"purpose" | "method" | "sample" | "finding", CompareCell> | null;
+}
+
+/** Dışarı hiçbir şey göndermez. */
+export const previewQueries = (topic: string) =>
+  request<AiPreview>("/literature/queries/preview", "POST", { topic });
+/** Pencerede onaylanan konu cümlesini Gemini'ye gönderir. */
+export const suggestQueries = (topic: string, fingerprint: string) =>
+  request<{ turkish: string; english: string }>("/literature/queries", "POST", {
+    topic,
+    fingerprint,
+  });
+/** Konu cümlesini ve sözcükleri OpenAlex'e gönderir. */
+export const searchLiterature = (query: {
+  topic: string;
+  turkish: string;
+  english: string;
+  since: number | null;
+}) => request<LiteratureResult>("/literature/search", "POST", query);
+export const fetchReferences = (id: string) =>
+  request<PublicationReferences>(`/literature/works/${id}/references`);
+/** Özetleri OpenAlex'ten alır, Gemini'ye bir şey göndermez. */
+export const previewComparison = (ids: string[]) =>
+  request<AiPreview>("/literature/comparison/preview", "POST", { ids });
+/** Pencerede onaylanan özetleri Gemini'ye gönderir. */
+export const comparePublications = (ids: string[], fingerprint: string) =>
+  request<CompareRow[]>("/literature/comparison", "POST", { ids, fingerprint });

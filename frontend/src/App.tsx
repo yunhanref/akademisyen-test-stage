@@ -10,6 +10,7 @@ import { Comparison } from "./components/Comparison";
 import { Home } from "./components/Home";
 import { InstitutionEditor, InstitutionList } from "./components/Institutions";
 import { Library } from "./components/Library";
+import { Literature } from "./components/Literature";
 import { Review } from "./components/Review";
 
 type LoadState =
@@ -23,7 +24,8 @@ const RETRY_DELAYS = [500, 1000, 2000, 3000];
 type Route =
   | { page: "home" }
   | { page: "library" }
-  | { page: "document"; id: number; tab?: "institution" }
+  | { page: "literature" }
+  | { page: "document"; id: number; tab?: "institution" | "claims" }
   | { page: "comparison"; id: number }
   /** `documentId`: buraya gelinen belge */
   | { page: "institutions"; documentId: number | null }
@@ -32,11 +34,12 @@ type Route =
 
 function routeFromHash(): Route {
   const { hash } = window.location;
-  const document = hash.match(/^#\/belge\/(\d+)(?:\/(kurum|karsilastir))?$/);
+  const document = hash.match(/^#\/belge\/(\d+)(?:\/(kurum|karsilastir|iddialar))?$/);
   if (document) {
     const id = Number(document[1]);
     if (document[2] === "karsilastir") return { page: "comparison", id };
-    return { page: "document", id, tab: document[2] ? "institution" : undefined };
+    const tab = { kurum: "institution", iddialar: "claims" } as const;
+    return { page: "document", id, tab: tab[document[2] as keyof typeof tab] };
   }
   const institution = hash.match(/^#\/kurumlar(?:\/(\d+)(\/yapay-zeka)?)?(?:\/belge\/(\d+))?$/);
   if (institution) {
@@ -45,6 +48,7 @@ function routeFromHash(): Route {
       ? { page: "institution", id: Number(institution[1]), documentId, aiRule: !!institution[2] }
       : { page: "institutions", documentId };
   }
+  if (hash === "#/literatur") return { page: "literature" };
   return { page: hash === "#/belgeler" ? "library" : "home" };
 }
 
@@ -118,6 +122,8 @@ export function App({ retryDelays = RETRY_DELAYS }: { retryDelays?: number[] }) 
       return <Review key={route.id} id={route.id} appName={appName} initialTab={route.tab} />;
     case "comparison":
       return <Comparison key={route.id} id={route.id} appName={appName} />;
+    case "literature":
+      return <Literature appName={appName} />;
     case "institutions":
       return <InstitutionList appName={appName} documentId={route.documentId} />;
     case "institution":

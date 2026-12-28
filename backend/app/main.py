@@ -6,7 +6,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .ai import GeminiClient
 from .analyzers.service import fail_interrupted_runs
-from .api import ai, citations, documents, guides, profiles, system
+from .api import ai, ai_usage, citations, claims, documents, guides, literature, profiles, system
 from .config import Settings, get_settings
 from .db import create_schema, make_engine
 from .models import Base
@@ -42,6 +42,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(profiles.router, prefix="/api")
     app.include_router(guides.router, prefix="/api")
     app.include_router(ai.router, prefix="/api")
+    app.include_router(ai_usage.router, prefix="/api")
+    app.include_router(claims.router, prefix="/api")
+    app.include_router(literature.router, prefix="/api")
     return app
 
 

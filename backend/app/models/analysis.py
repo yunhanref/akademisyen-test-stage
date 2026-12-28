@@ -67,3 +67,14 @@ class AiAnswer(Base):
     model: Mapped[str] = mapped_column(String(100))
     answer: Mapped[dict[str, Any]] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class LiteratureAnswer(Base):
+    """Literatür taramasında alınan yapay zekâ yanıtı. Konu cümlesi saklanmaz."""
+
+    __tablename__ = "literature_answers"
+
+    fingerprint: Mapped[str] = mapped_column(String(64), primary_key=True)
+    model: Mapped[str] = mapped_column(String(100))
+    answer: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)

@@ -1,5 +1,48 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+/** Birden çok istek sırayla gidiyorsa kaçının bittiği */
+export interface Progress {
+  done: number;
+  total: number;
+  /** Sayılan şey; yazılmazsa "soru" */
+  unit?: string;
+}
+
+// Ölçümlerde yanıtlar çoğunlukla bundan kısa sürede geldi.
+const EXPECTED_SECONDS = 25;
+
+/** İsteğin sürdüğünü gösterir. Tek isteğin yüzdesi bilinmediği için çubuk yalnızca hareket eder. */
+export function SendProgress({ text, progress }: { text: string; progress?: Progress }) {
+  const [seconds, setSeconds] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // Uzun pencerede görünür alanın altında kalmasın. Yalnızca bir kez kaydırılır.
+    box.current?.scrollIntoView?.({ block: "nearest" });
+    const start = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const minutes = Math.floor(seconds / 60);
+  return (
+    <div className="send-progress" ref={box}>
+      <p role="status">{text}</p>
+      <progress
+        aria-label="İsteğin ilerlemesi"
+        {...(progress && { value: progress.done, max: progress.total })}
+      />
+      <p className="muted small">
+        {progress && `${progress.done} / ${progress.total} ${progress.unit ?? "soru"} yanıtlandı · `}
+        Geçen süre: <span role="timer">{minutes > 0 && `${minutes} dk `}{seconds % 60} sn</span>
+      </p>
+      {!progress && seconds >= EXPECTED_SECONDS && (
+        <p className="small">Beklenenden uzun sürdü, yanıt hâlâ bekleniyor.</p>
+      )}
+    </div>
+  );
+}
+
 /** Dışarı veri gönderen her işin onay penceresi. Kutu işaretlenmeden gönderilemez. */
 export function SendDialog({
   title,
@@ -9,6 +52,7 @@ export function SendDialog({
   ready,
   error,
   sending,
+  progress,
   onSend,
   onStop,
   onClose,
@@ -25,6 +69,7 @@ export function SendDialog({
   error: string | null;
   /** Gönderim sürüyorsa kullanıcıya gösterilen durum */
   sending: string | null;
+  progress?: Progress;
   onSend: () => Promise<boolean>;
   /** Verilirse uzun gönderim yarıda durdurulabilir. */
   onStop?: () => void;
@@ -107,7 +152,7 @@ export function SendDialog({
           {error}
         </p>
       )}
-      {busy && <p role="status">{sending}</p>}
+      {busy && <SendProgress text={sending} progress={progress} />}
       <div className="actions">
         <button
           type="button"

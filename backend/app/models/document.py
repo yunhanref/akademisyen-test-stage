@@ -121,6 +121,9 @@ class Reference(Base):
     # Karşılaştırma sonucu: farklar, eksik bilgiler, kaynak bağlantısı, geri çekilme
     verification: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
 
+    # İddia karşılaştırması için OpenAlex'ten alınan özet: status, title, abstract, url
+    source_abstract: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
+
     citations: Mapped[list["InTextCitation"]] = relationship(
         secondary=citation_references, back_populates="references", passive_deletes=True
     )

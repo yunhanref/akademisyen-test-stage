@@ -10,7 +10,7 @@ import {
   type DocumentDetail,
   type GeneralItem,
 } from "../api/client";
-import { SendDialog } from "./SendDialog";
+import { SendDialog, type Progress } from "./SendDialog";
 
 /** Yapılmamış bütün denetimleri tek onayla sırayla çalıştırır. */
 export function GeneralAuditDialog({
@@ -36,6 +36,7 @@ export function GeneralAuditDialog({
   );
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState<string | null>(null);
+  const [progress, setProgress] = useState<Progress>();
   const stopped = useRef(false);
 
   useEffect(() => {
@@ -58,6 +59,7 @@ export function GeneralAuditDialog({
     let left = items!;
     stopped.current = false;
     setError(null);
+    setProgress(total ? { done: 0, total } : undefined);
     try {
       if (references) {
         setSending("Künye doğrulama başlatılıyor…");
@@ -66,11 +68,12 @@ export function GeneralAuditDialog({
       }
       while (left.length && !stopped.current) {
         const [item, ...rest] = left;
-        setSending(`${total - left.length + 1} / ${total}: ${item!.question} (${item!.label})`);
+        setSending(`${item!.question} (${item!.label})`);
         await sendItem(item!);
         left = rest;
         // Yarıda kalırsa yalnızca kalanlar yeniden gönderilir.
         setItems(left);
+        setProgress({ done: total - left.length, total });
       }
       if (!left.length) onDone();
       return true;
@@ -101,6 +104,7 @@ export function GeneralAuditDialog({
       ready={items !== null && targets.length > 0}
       error={error}
       sending={sending}
+      progress={progress}
       onSend={send}
       onStop={() => {
         stopped.current = true;
