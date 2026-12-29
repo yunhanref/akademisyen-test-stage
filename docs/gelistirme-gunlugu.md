@@ -55,7 +55,7 @@ Veri modelinin merkezinde `Document` var. Bölümler, atıflar ve bulgular metin
 
 ### Bölüm düzenleme ekranı (27 Aralık 2026)
 
-Önce tıklanabilir taslak gösterildi, kullanıcı onayladıktan sonra uygulandı.
+Önce tıklanabilir taslak hazırlandı, denendikten sonra uygulandı.
 
 - **Geri bildirim:** "Eksik başlık ekle" düğmesi belgenin adını da aday gösteriyordu, ne işe yaradığı anlaşılmıyordu.
 - **Tek düğme:** "Bölümleri düzenle". Ekleme, tür değiştirme ve normal metne çevirme aynı yerde. Bulunamayan bölümün yanında "Metinde göster" var.
@@ -72,7 +72,7 @@ Veri modelinin merkezinde `Document` var. Bölümler, atıflar ve bulgular metin
 | DOI'si olmayan kaynak şüpheli görünebilirdi | Türkçe yayınların çoğunda DOI yok (bir aramadaki 25 sonuçtan 10'unda vardı) | DOI'nin olmaması hata sayılmıyor, kaynak başlığıyla da aranıyor |
 | Düzeltme yayımlanan makale "geri çekilmiş" sanılabilirdi | Crossref ikisini aynı listede veriyor | Yalnızca `retraction` türündeki kayıt geri çekilme sayılıyor |
 | İnternet kesilince kaynak "yok" gibi görünebilirdi | Ulaşılamayan sorgu ile sonuçsuz sorgu birbirine benziyor | İki durum ayrıldı; ulaşılamayan kaynak "kontrol edilemedi" oluyor |
-| Word'deki gizli Zotero, Mendeley ve EndNote künyeleri okunmuyor | Her programdan örnek dosya gerekiyor | Ertelendi (kullanıcı kararı) |
+| Word'deki gizli Zotero, Mendeley ve EndNote künyeleri okunmuyor | Her programdan örnek dosya gerekiyor | Ertelendi: temel denetimler öne alındı |
 
 ## Aşama 4: Kural motoru ve yapay zekâ (28 Aralık 2026)
 
@@ -80,7 +80,7 @@ Veri modelinin merkezinde `Document` var. Bölümler, atıflar ve bulgular metin
 
 | Sorun | Neden | Çözüm |
 |---|---|---|
-| Gemini sık sık "yoğun" (503) hatası verdi, özellikle kılavuzdan kural çıkarırken | Google'ın ücretsiz modelindeki trafik. İstek boyutundan şüphelenildi ve ölçüldü: aynı iki dakikada 15 isteğin 6'sı geçti. Uzun kılavuz 3 denemede 2, kısa ve basit soru 3 denemede 1 kez geçti; yani boyut belirleyici görünmüyor. Örnek küçüktür | Ücretsiz Gemini'de kalındı (kullanıcı kararı). Hata iletisi nedeni söylüyor, istek sürerken ilerleme çubuğu ve geçen süre görünüyor, yarıda kalan Genel denetim kaldığı yerden sürüyor |
+| Gemini sık sık "yoğun" (503) hatası verdi, özellikle kılavuzdan kural çıkarırken | Google'ın ücretsiz modelindeki trafik. İstek boyutundan şüphelenildi ve ölçüldü: aynı iki dakikada 15 isteğin 6'sı geçti. Uzun kılavuz 3 denemede 2, kısa ve basit soru 3 denemede 1 kez geçti; yani boyut belirleyici görünmüyor. Örnek küçüktür | Bütçe olmadığı için ücretsiz Gemini'de kalındı. Hata iletisi nedeni söylüyor, istek sürerken ilerleme çubuğu ve geçen süre görünüyor, yarıda kalan Genel denetim kaldığı yerden sürüyor |
 | Yapay zekânın çıkardığı kural kılavuzda yazmayabilir | Dil modeli değer veya cümle uydurabilir | Dayanak cümle kılavuzda, sayılar dayanak cümlede aranıyor. Bulunamayan işaretleniyor; kullanıcı eklemeden hiçbir taslak kural olmuyor |
 | Doğru taslaklar "kılavuzda bulunamadı" diye işaretlendi | Model iki ayrı yerdeki cümleyi tek alıntıda birleştiriyordu | Alıntının iki parçası ayrı ayrı aranıyor, ikisi de bulunursa kabul ediliyor |
 | "Dış kapak" ve "Diğer bölümler" zorunlu bölüm olarak çıktı | Kılavuzdaki sıralama listesi olduğu gibi alınıyordu; bu adlar her belgede eksik görünürdü | Bilinen bölümler ortak türlere çevriliyor, belgede aranamayacak olanlar çıkarılıyor |
@@ -184,7 +184,7 @@ Veri modelinin merkezinde `Document` var. Bölümler, atıflar ve bulgular metin
 | Sorun | Neden | Çözüm |
 |---|---|---|
 | Aynı yerde birkaç bulgu olunca işaretler çakışıyor | Atıf, onu içeren cümle ve paragraf ayrı ayrı bulgu olabiliyor | Seçilen bulgu, seçilen yoksa daha önemli olan işaretleniyor |
-| Bulgular yeterince dikkat çekmiyordu (kullanıcı geri bildirimi) | Bütün kutular ve işaretler aynı renkteydi | Kutu ve metindeki yeri önem derecesinin rengiyle boyanıyor: kırmızı, turuncu, sarı, mavi. Derece yazıyla da belirtiliyor |
+| Bulgular yeterince dikkat çekmiyordu | Bütün kutular ve işaretler aynı renkteydi | Kutu ve metindeki yeri önem derecesinin rengiyle boyanıyor: kırmızı, turuncu, sarı, mavi. Derece yazıyla da belirtiliyor |
 | Paragraf biçimi kuralı bütün metni boyuyordu | Kural bütün paragrafı kapsıyor | Yalnızca o bulgu seçilince işaretleniyor |
 | İddiaları tek onaya eklemek zordu | Gidecek metin, kaynakların özetleri alınmadan belli olmuyor | Pencerede ayrı "Özetleri al" düğmesi var; onay, gidecek metin görüldükten sonra veriliyor |
 | Tablette panel metnin sağını örtüyordu | Kaynakçadaki uzun bağlantı metin sütununu genişletiyordu | Uzun bağlantılar artık satıra bölünüyor |

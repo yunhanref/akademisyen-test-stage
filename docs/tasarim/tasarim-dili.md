@@ -1,6 +1,6 @@
 # Tasarım dili
 
-**Seçilen yön:** B, "Kanıt masası" (kullanıcı kararı, 27 Aralık 2026). Yön A karşılaştırma için saklanıyor.
+**Seçilen yön:** B, "Kanıt masası" (27 Aralık 2026). Yön A karşılaştırma için saklanıyor.
 
 **Fikir:** Belge ortada durur. Solda haritası, sağda seçilen yerin dayanağı vardır. Ürün puan değil dayanak gösterir.
 
