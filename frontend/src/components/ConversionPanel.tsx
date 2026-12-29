@@ -84,8 +84,9 @@ export function ConversionPanel({
 
   const changed = result?.citations.filter((item) => item.converted).length ?? 0;
   const untouched = (result?.citations.length ?? 0) - changed;
+  const unread = result?.references.filter((item) => !item.converted).length ?? 0;
   const incomplete =
-    result?.references.filter((item) => item.missing.length || !item.converted).length ?? 0;
+    result?.references.filter((item) => item.converted && item.missing.length).length ?? 0;
 
   return (
     <>
@@ -116,15 +117,19 @@ export function ConversionPanel({
         <section className="card">
           <h3>{VIEW_NAMES[view]} görünümü</h3>
           <p>
-            {changed} atıf ve {result.references.length} kaynak gösteriliyor.{" "}
+            <span className="converted-key">Yeşil:</span> {changed} atıf ve{" "}
+            {result.references.length - unread} kaynak dönüştürüldü.{" "}
             {view === "ieee"
               ? "Kaynaklar metindeki ilk atıf sırasına göre yeniden numaralandı."
               : "Kaynaklar alfabetik sıralandı."}
           </p>
-          {untouched > 0 && (
+          {untouched + unread > 0 && (
             <p>
-              {untouched} atıf dönüştürülmedi, çünkü kaynakçada tek bir karşılığı yok. Metinde
-              kırmızı kesik çizgiyle gösteriliyor.
+              <span className="not-converted-key">Kırmızı:</span>{" "}
+              {untouched > 0 &&
+                `${untouched} atıf dönüştürülemedi, çünkü kaynakçada tek bir karşılığı yok. `}
+              {unread > 0 &&
+                `${unread} kaynak dönüştürülemedi, çünkü yazar, yıl gibi alanları ayırt edilemedi.`}
             </p>
           )}
           {incomplete > 0 && (

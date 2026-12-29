@@ -10,7 +10,7 @@ import {
 } from "../api/client";
 
 /** Renkler künye durumlarıyla aynıdır. */
-const LEVELS = {
+export const LEVELS = {
   high: { name: "Yüksek benzerlik", color: "source-retracted" },
   medium: { name: "Orta benzerlik", color: "source-missing" },
   low: { name: "Düşük benzerlik", color: "source-active" },

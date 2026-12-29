@@ -14,7 +14,6 @@ backend/data/
 *.sqlite3
 
 # Yalnızca yerelde kalan belgeler
-/README.md
 /proje_asamalari.md
 /SSD3264-Final-Projesi-Yonergesi.md
 

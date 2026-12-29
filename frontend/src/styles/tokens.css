@@ -25,6 +25,13 @@
   --color-source-unchecked: #dad5c9;
   --color-danger: #a02c1a;
   --color-danger-soft: #f7ddd4;
+  /* Bulgu kutusunun önem derecesine göre zemini */
+  --color-severity-high: rgb(214 48 28 / 34%);
+  --color-severity-medium: rgb(236 122 16 / 32%);
+  --color-severity-low: rgb(236 196 20 / 32%);
+  --color-severity-info: rgb(60 124 190 / 20%);
+  /* Stil dönüşümünde dönüşenler; dönüşmeyenler severity-high rengini alır */
+  --color-converted: rgb(64 150 48 / 32%);
   --color-ok: #3d5a24;
   --color-ok-soft: #dfe9cd;
   --color-focus: #8a5a00;
@@ -61,6 +68,11 @@
   --color-source-unchecked: #45423a;
   --color-danger: #f49a82;
   --color-danger-soft: #45261e;
+  --color-severity-high: rgb(236 72 48 / 38%);
+  --color-severity-medium: rgb(240 138 32 / 30%);
+  --color-severity-low: rgb(232 200 52 / 20%);
+  --color-severity-info: rgb(96 160 220 / 20%);
+  --color-converted: rgb(104 190 84 / 30%);
   --color-ok: #aecb88;
   --color-ok-soft: #2f3a22;
   --color-focus: #ffd23e;

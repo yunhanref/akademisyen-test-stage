@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { Audit, DocumentDetail, Finding } from "./api/client";
+import type { Audit, Check, CheckKey, DocumentDetail, Finding, Overview } from "./api/client";
 import { App } from "./App";
 import { makeSlicer } from "./text";
 
@@ -47,12 +47,44 @@ const detail: DocumentDetail = {
   ],
 };
 
+const CHECKS: CheckKey[] = ["headings", "citations", "references", "rules", "ai", "claims"];
+const checkOf = ({ code }: Finding): CheckKey =>
+  code.startsWith("rule_") ? "rules" : code.startsWith("heading_") ? "headings" : "citations";
+
+/** Belgenin bulgularını sunucu gibi önem sırasıyla toplar. */
+function overviewOf({ audit }: DocumentDetail, states: Partial<Record<CheckKey, Partial<Check>>> = {}): Overview {
+  const rank = ["high", "medium", "low", "info"];
+  return {
+    word_count: 7,
+    profile_name: null,
+    models: [],
+    checks: CHECKS.map((key) => ({ key, status: "done", done: 0, total: 0, note: "", ...states[key] })),
+    findings: audit.findings
+      .map((item) => ({ ...item, check: checkOf(item) }))
+      .sort((a, b) => rank.indexOf(a.severity) - rank.indexOf(b.severity)),
+    undecided: [],
+    usage: { supported: true, min_words: 300, sections: [] },
+  };
+}
+
 type Handler = (url: string, init: RequestInit) => Response | undefined;
 
 /** Belirtilmeyen istekler için bir belgeli sunucu gibi davranır. */
 function server(handler: Handler = () => undefined, documents: unknown[] = [detail]) {
   const mock = vi.fn(async (url: string, init: RequestInit = {}) => {
     const custom = handler(url, init);
+    // Bazı testlerin sunucusu her adrese belgeyi döndürür; panelin sonuçları ondan toplanır.
+    if (url.endsWith("/overview")) {
+      const body = await custom?.clone().json();
+      if (body?.checks || custom?.ok === false) return custom!;
+      const shown = handler("/api/documents/1", { method: "GET" }) ?? Response.json(detail);
+      return Response.json(overviewOf(await shown.json()));
+    }
+    if (url.endsWith("/claims/requests") && init.method !== "POST") {
+      const body = await custom?.clone().json();
+      if (body?.items) return custom!;
+      return Response.json({ configured: true, items: [], without_abstract: 0, unchecked: 0 });
+    }
     if (custom) return custom;
     if (url === "/api/status") return Response.json(status);
     if (url === "/api/documents") return Response.json(documents);
@@ -312,7 +344,7 @@ const openAudited = (handler: Handler = () => undefined, document = audited) => 
 
 test("bulguyu metinde işaretler, seçilince dayanağını gösterir", async () => {
   openAudited();
-  expect(await screen.findByRole("heading", { name: "2 bulgu" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Önce 1 önemli bulguyu inceleyin" })).toBeTruthy();
   const mark = screen.getByText("[5]");
   expect(mark.tagName).toBe("MARK");
   expect(mark.parentElement?.textContent).toBe("Bir [1] ve [5].");
@@ -324,7 +356,7 @@ test("bulguyu metinde işaretler, seçilince dayanağını gösterir", async () 
   click("Sonraki bulgu");
   expect(screen.getByRole("heading", { name: incomplete.message })).toBeTruthy();
   click("Bütün bulgular");
-  expect(screen.getByRole("heading", { name: "2 bulgu" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Önce 1 önemli bulguyu inceleyin" })).toBeTruthy();
   await openTab("Belge");
   click("Bölümleri düzenle");
   expect(screen.queryByRole("tablist")).toBeNull();
@@ -410,9 +442,15 @@ test("stil seçilince ekrandaki metni değiştirir, bulguda özgüne döner", as
   expect(screen.getByText("Eksik: cilt")).toBeTruthy();
   expect(screen.queryByText("[1] Kayıt metni")).toBeNull();
   expect(document.querySelector("mark")).toBeNull();
+  expect(citation.className).toBe("restyled");
+  expect(screen.getByText("Dergi").parentElement?.className).toBe("converted");
+  expect(document.querySelector(".not-restyled")?.textContent).toContain("[5]");
+  expect(document.querySelector(".show-conversion")).toBeTruthy();
+  expect(screen.getByText(/1 atıf dönüştürülemedi/)).toBeTruthy();
 
   await openTab("Bulgular");
-  fireEvent.click(screen.getByRole("button", { name: missing.message }));
+  expect(document.querySelector(".show-conversion")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /5\] kaynakçada bulunamadı/ }));
   expect(screen.queryByText("(Ak, 2020)")).toBeNull();
   expect(screen.getByText("[5]").tagName).toBe("MARK");
   expect(screen.getByText("[1] Kayıt metni")).toBeTruthy();
@@ -432,7 +470,7 @@ test("hatalı bölüm başlığını kaynakça yokken de işaretler", async () =
     end: 4,
   };
   openAudited(undefined, { ...detail, audit: { ...emptyAudit, findings: [wrong] } });
-  expect(await screen.findByRole("heading", { name: "1 bulgu" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Önce 1 önemli bulguyu inceleyin" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Kaynakça denetlenemedi" })).toBeTruthy();
   const mark = screen.getByText("Özet");
   expect(mark.tagName).toBe("MARK");
@@ -600,8 +638,8 @@ test("kurum seçilince uymayan kuralı metinde sırayla gösterir", async () => 
 
   expect(await screen.findByText("1 uymuyor")).toBeTruthy();
   expect(screen.getByText("PDF'te ölçülemedi.")).toBeTruthy();
-  // Kural sonucu "Bulgular" sayısına ve işaretlerine karışmaz.
-  expect(screen.getByRole("tab", { name: "Bulgular" })).toBeTruthy();
+  // Bulgular sekmesi bütün denetimleri birlikte sayar.
+  expect(screen.getByRole("tab", { name: /^Bulgular ?1$/ })).toBeTruthy();
   expect(screen.getByRole("tab", { name: /^Kurum ?1$/ })).toBeTruthy();
 
   // Kurallara uymayan yerler düğmeye basmadan işaretlidir.
@@ -1112,6 +1150,9 @@ test("genel denetim tek onayla hepsini sırayla sorar, kesilirse kaldığı yerd
   const mock = ruleServer((url, init) => {
     if (url === "/api/documents/1") return Response.json(detail);
     if (url.endsWith("/ai-tasks")) return Response.json([]);
+    if (url.endsWith("/overview")) {
+      return Response.json(overviewOf(detail, { ai: { status: "not_run" } }));
+    }
     if (url.endsWith("/ai-general")) {
       return Response.json({ configured: true, items: [item("abstract", null), item(null, 12)] });
     }
@@ -1125,8 +1166,7 @@ test("genel denetim tek onayla hepsini sırayla sorar, kesilirse kaldığı yerd
   });
   const posts = () => mock.mock.calls.filter(([, init]) => init?.method === "POST").map(([u]) => u);
   render(<App />);
-  await openTab("Yapay zekâ");
-  click("Genel denetimi başlat");
+  fireEvent.click(await screen.findByRole("button", { name: "Eksik denetimleri çalıştır" }));
   expect(await screen.findByText("Gidecek kural metni.")).toBeTruthy();
   const send = screen.getByRole("button", { name: "Gönder" });
   fireEvent.click(send);
@@ -1137,7 +1177,7 @@ test("genel denetim tek onayla hepsini sırayla sorar, kesilirse kaldığı yerd
     "2 sorudan 1 tanesi yanıtlandı. Sınır doldu.",
   );
   click("Gönder");
-  expect(await screen.findByText(/Sorular yanıtlandı/)).toBeTruthy();
+  expect(await screen.findByText("Eksik denetimler çalıştırıldı.")).toBeTruthy();
   expect(document.querySelector("dialog")).toBeNull();
   const rule = "/api/documents/1/ai-rules/12";
   expect(posts()).toEqual(["/api/documents/1/ai-tasks/abstract?section=0", rule, rule]);
@@ -1187,6 +1227,9 @@ test("istek sürerken ilerleme ve geçen süre görünür", async () => {
   const mock = ruleServer((url) => {
     if (url === "/api/documents/1") return Response.json(detail);
     if (url.endsWith("/ai-tasks")) return Response.json([]);
+    if (url.endsWith("/overview")) {
+      return Response.json(overviewOf(detail, { ai: { status: "not_run" } }));
+    }
     if (url.endsWith("/ai-general")) {
       return Response.json({ configured: true, items: [item(1), item(2)] });
     }
@@ -1197,8 +1240,7 @@ test("istek sürerken ilerleme ve geçen süre görünür", async () => {
     init?.method === "POST" ? new Promise((resolve) => answers.push(resolve)) : respond(url, init),
   );
   render(<App />);
-  await openTab("Yapay zekâ");
-  click("Genel denetimi başlat");
+  fireEvent.click(await screen.findByRole("button", { name: "Eksik denetimleri çalıştır" }));
   await screen.findByText(/2 soru sırayla/);
   expect(screen.queryByRole("progressbar")).toBeNull();
   consent();
@@ -1502,4 +1544,165 @@ test("YZ analizi Türkçe olmayan belgede düzey üretmez", async () => {
   await openTab("YZ analizi");
   expect(await screen.findByText(/yalnızca Türkçe belgelerde/)).toBeTruthy();
   expect(screen.queryByText(/benzerlik/)).toBeNull();
+});
+
+// --- Belge paneli ve rapor ---
+
+const claimFinding: Overview["findings"][number] = {
+  code: "claim_contradicts",
+  check: "claims",
+  severity: "medium",
+  method: "ai_interpretation",
+  message: "Cümle kaynağıyla çelişiyor olabilir: [1].",
+  suggestion: "Kaynağı okuyun.",
+  evidence: { note: "Özet tersini söylüyor.", quote: "Etki görülmedi." },
+  start: 0,
+  end: 15,
+};
+const ruleFinding: Overview["findings"][number] = {
+  ...claimFinding,
+  code: "rule_text_pattern",
+  check: "rules",
+  severity: "low",
+  method: "deterministic",
+  message: "“Kayıt” 2 yerde geçiyor.",
+  suggestion: null,
+  evidence: { rule: "“Kayıt” geçmemeli", clause: "s. 9", places: [[20, 25], [26, 31]] },
+  start: 20,
+  end: 25,
+};
+function collected(): Overview {
+  const base = overviewOf(audited, {
+    references: { status: "not_run", total: 1 },
+    claims: { status: "partial", done: 1, total: 3 },
+  });
+  const [first, second] = base.findings;
+  return {
+    ...base,
+    profile_name: "Örnek Enstitü",
+    models: ["deneme-modeli"],
+    findings: [first!, claimFinding, second!, ruleFinding],
+    undecided: [{ check: "claims", message: "[1]: Özeti yok.", start: 0, end: 15 }],
+    usage: {
+      supported: true,
+      min_words: 300,
+      sections: [
+        { start: 0, heading: "Giriş", words: 900, level: "medium", signs: [], usual_length: [1, 2], phrases: [] },
+      ],
+    },
+  };
+}
+const openCollected = (handler: Handler = () => undefined) =>
+  openAudited(
+    (url, init) =>
+      handler(url, init) ?? (url.endsWith("/overview") ? Response.json(collected()) : undefined),
+  );
+const marked = () =>
+  [...document.querySelectorAll(".paper mark")].map((item) => [item.textContent, item.className]);
+
+test("panel bütün denetimleri toplar, süzer ve sırayla gezdirir", async () => {
+  openCollected();
+  expect(await screen.findByText("Toplam 4 bulgu var. 6 denetimden 4 tanesi bitti.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /^İddialar.*1 bulgu.*1 \/ 3$/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /^Künye doğrulama.*Yapılmadı$/ })).toBeTruthy();
+  expect(screen.getByText("Orta benzerlik: Giriş")).toBeTruthy();
+  // Cümlenin içindeki önemli bulgu, bütün cümleyi kaplayan bulgudan önce gelir.
+  expect(marked().map(([text]) => text)).toEqual(["[5]", "[1] Kayıt metni"]);
+
+  fireEvent.click(screen.getByRole("button", { name: /^Kurum kuralları/ }));
+  expect(marked()).toEqual([
+    ["Kayıt", "low"],
+    ["metni", "low"],
+  ]);
+  const box = screen.getByRole("button", { name: /2 yerde geçiyor/ });
+  expect(box.className).toBe("low");
+  fireEvent.click(box);
+  expect(screen.getByText("(s. 9)")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Sonraki bulgu" })).toBeNull();
+  click("Sonraki yeri göster (1 / 2)");
+  expect(marked().map(([, name]) => name)).toEqual(["low", "low selected"]);
+
+  // Süzgeç geri dönünce korunur.
+  click("Bütün bulgular");
+  expect(screen.getByRole("heading", { name: "Kurum kuralları (1)" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /^Kurum kuralları/ }));
+  click("Orta 2");
+  fireEvent.click(screen.getByRole("button", { name: /çelişiyor olabilir/ }));
+  expect(screen.getByText("Etki görülmedi.")).toBeTruthy();
+  expect(screen.getByText(/Gemini’nin yorumudur, yanlış olabilir/)).toBeTruthy();
+  expect(marked()[0]).toEqual(["Bir [1] ve [5].", "medium selected"]);
+  expect(screen.getByText("1 / 2")).toBeTruthy();
+});
+
+test("eksik denetimler iddiaları da kapsar, özetler ayrı düğmeyle alınır", async () => {
+  allowDialogs();
+  let read = false;
+  const request = {
+    kind: "compare",
+    marks: ["a"],
+    label: "Cümle ve özet",
+    pairs: 1,
+    text: "Gidecek cümle.",
+    word_count: 2,
+    fingerprint: "iz-iddia",
+  };
+  const mock = openCollected((url, init) => {
+    if (url.endsWith("/ai-general")) return Response.json({ configured: true, items: [] });
+    if (url.endsWith("/verification")) return Response.json(audit);
+    if (url.endsWith("/claims/abstracts")) {
+      read = true;
+      return Response.json({});
+    }
+    if (url.endsWith("/claims/requests") && init.method !== "POST") {
+      const items = read ? [request] : [];
+      return Response.json({ configured: true, items, without_abstract: 0, unchecked: read ? 0 : 1 });
+    }
+    return undefined;
+  });
+  const posts = () => mock.mock.calls.filter(([, init]) => init?.method === "POST");
+  fireEvent.click(await screen.findByRole("button", { name: "Eksik denetimleri çalıştır" }));
+  expect(await screen.findByText(/1 iddiayı denetlemek için/)).toBeTruthy();
+  expect(posts()).toHaveLength(0);
+  click("Özetleri al");
+  expect(await screen.findByText("Gidecek cümle.")).toBeTruthy();
+  consent();
+  click("Gönder");
+  expect(await screen.findByText("Eksik denetimler çalıştırıldı.")).toBeTruthy();
+  expect(posts().map(([url]) => url.replace("/api/documents/1", ""))).toEqual([
+    "/claims/abstracts",
+    "/verification",
+    "/claims/requests",
+  ]);
+  expect(posts()[2]![1]!.body).toBe('{"kind":"compare","marks":["a"],"fingerprint":"iz-iddia"}');
+});
+
+test("rapor bütün sonuçları, eksikleri ve sınırları yazar, yazdırırken belgeyi adlandırır", async () => {
+  const print = vi.fn();
+  vi.stubGlobal("print", print);
+  const mock = openCollected();
+  window.location.hash = "#/belge/1/rapor";
+  cleanup();
+  render(<App />);
+  expect(await screen.findByRole("heading", { level: 1, name: "Akademik denetim raporu" })).toBeTruthy();
+  const text = document.querySelector("main")!.textContent!;
+  for (const part of [
+    "Kurum: Örnek Enstitü",
+    "Bu rapor eksiktir. Tamamlanmayan denetimler: Künye doğrulama, İddialar.",
+    "“Kayıt” ve 1 yer daha",
+    "Özet tersini söylüyor.",
+    "İddialar: [1]: Özeti yok.",
+    "kanıt değildir",
+    "Kullanılan yapay zekâ modeli: deneme-modeli.",
+    "Dipnotlar metne dahil edilmedi.",
+  ]) {
+    expect(text).toContain(part);
+  }
+  expect(document.querySelectorAll(".report-findings > li")).toHaveLength(4);
+  const before = document.title;
+  click("Yazdır veya PDF kaydet");
+  expect(print).toHaveBeenCalledOnce();
+  expect(document.title).toBe("Denetim raporu - Çalışma");
+  window.dispatchEvent(new Event("afterprint"));
+  expect(document.title).toBe(before);
+  expect(mock.mock.calls.every(([, init]) => (init?.method ?? "GET") === "GET")).toBe(true);
 });

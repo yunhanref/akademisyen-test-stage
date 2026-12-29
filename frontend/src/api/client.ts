@@ -84,7 +84,17 @@ export interface Finding {
   method: "deterministic" | "data_source" | "ai_interpretation";
   message: string;
   suggestion: string | null;
-  evidence: VerificationResult & { scope?: string; records?: string[] };
+  evidence: VerificationResult & {
+    scope?: string;
+    records?: string[];
+    /** Kaynağın özetinden, sonucun dayandığı yer */
+    quote?: string;
+    /** Kurum kuralı: açıklaması, kılavuzdaki maddesi, ayrıntılar ve metindeki yerleri */
+    rule?: string;
+    clause?: string | null;
+    details?: string[];
+    places?: [number, number][];
+  };
   start: number | null;
   end: number | null;
 }
@@ -465,6 +475,46 @@ export interface Usage {
 
 /** Ölçüm bu bilgisayarda yapılır, dışarı hiçbir şey gönderilmez. */
 export const fetchUsage = (id: number) => request<Usage>(`/documents/${id}/ai-usage`);
+
+// --- Belge paneli ve rapor ---------------------------------------------------
+
+export type CheckKey = "headings" | "citations" | "references" | "rules" | "ai" | "claims";
+
+export interface Check {
+  key: CheckKey;
+  /** `not_run`: başlatılmadı, `unavailable`: belgede denetlenecek şey yok */
+  status: "done" | "running" | "partial" | "not_run" | "unavailable";
+  /** Sayılamayan denetimde ikisi de sıfırdır. */
+  done: number;
+  total: number;
+  note: string;
+}
+
+export interface OverviewFinding extends Omit<Finding, "id"> {
+  check: CheckKey;
+}
+
+/** Karar verilemeyen sonuç; sorun sayılmaz. */
+export interface Undecided {
+  check: CheckKey;
+  message: string;
+  start: number | null;
+  end: number | null;
+}
+
+export interface Overview {
+  word_count: number;
+  profile_name: string | null;
+  models: string[];
+  checks: Check[];
+  /** Önem sırasıyla */
+  findings: OverviewFinding[];
+  undecided: Undecided[];
+  usage: Usage;
+}
+
+/** Bütün denetimlerin alınmış sonuçları. Dışarı hiçbir şey göndermez. */
+export const fetchOverview = (id: number) => request<Overview>(`/documents/${id}/overview`);
 
 // --- Yazım kılavuzu ----------------------------------------------------------
 

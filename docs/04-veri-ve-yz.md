@@ -41,7 +41,7 @@ Tartışmalı sorularda modelin kararı denemeden denemeye değişebildi. Bu yü
 | Literatür arama sözcükleri | Yalnızca konu cümlesi | Kullanıcı düzenler; model yayın önermez, sıralamaya karışmaz |
 | Yayın karşılaştırma tablosu | Seçilen yayınların başlığı ve özeti | Dayanak cümle ve sayılar o yayının özetinde aranır; özette olmayan bilgi boş kalır |
 
-"Genel denetim" ayrı bir istem değildir. Henüz yanıtı olmayan hazır soruları ve kurum kurallarını tek onayla sırayla gönderir, künye doğrulamayı başlatır. Pencere gidecek metinlerin hepsini gösterir; yarıda kalırsa yalnızca kalanlar yeniden gönderilir.
+"Eksik denetimleri çalıştır" (Bulgular sekmesi) ayrı bir istem değildir. Henüz yanıtı olmayan hazır soruları, kurum kurallarını ve iddiaları tek onayla sırayla gönderir, künye doğrulamayı başlatır. İddiaların kaynak özetleri aynı penceredeki ayrı düğmeyle alınır; OpenAlex'e yalnızca DOI veya başlık gider. Pencere gidecek metinlerin hepsini gösterir; yarıda kalırsa yalnızca kalanlar yeniden gönderilir.
 
 ### YZ kullanım analizi: yapay zekâ kullanılmaz
 

@@ -298,7 +298,8 @@ textarea {
   padding: var(--space-4);
   font-size: 1.1rem;
   line-height: 1.75;
-  overflow-wrap: break-word;
+  /* `break-word` uzun bir bağlantıda sütunu genişletip metni panelin altına iter. */
+  overflow-wrap: anywhere;
 }
 
 .paper p {
@@ -641,16 +642,6 @@ ul.card > li + li {
   background: var(--color-marker);
 }
 
-.finding-group h3 {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.finding-group .card {
-  margin-top: 0;
-}
-
 .card-list button {
   display: flex;
   align-items: center;
@@ -725,10 +716,6 @@ ul.card > li + li {
   -webkit-line-clamp: 2;
 }
 
-.next {
-  margin-top: var(--space-2);
-}
-
 /* --- Stil görünümü ------------------------------------------------------------ */
 
 .view-bar {
@@ -763,6 +750,37 @@ ul.card > li + li {
 
 .not-restyled small {
   color: var(--color-danger);
+}
+
+/* Stil sekmesinde dönüşen yeşil, dönüşmeyen kırmızı zeminlidir. */
+.show-conversion :is(.restyled, .converted),
+.converted-key {
+  background: var(--color-converted);
+}
+
+.show-conversion :is(.not-restyled, .not-converted),
+.not-converted-key {
+  background: var(--color-severity-high);
+}
+
+.show-conversion .restyled {
+  border-bottom-color: rgb(from var(--color-converted) r g b);
+}
+
+.show-conversion :is(.restyled, .not-restyled),
+.converted-key,
+.not-converted-key {
+  padding: 0.05em 0.15em;
+}
+
+.show-conversion :is(.converted, .not-converted) {
+  padding: 0.3rem 0.5rem;
+  border-radius: var(--radius);
+}
+
+/* Kırmızı yazı boyalı zeminde yeterince okunmaz. */
+.show-conversion :is(.not-restyled small, .gap) {
+  color: var(--color-text);
 }
 
 .gap {
@@ -1710,5 +1728,233 @@ ul.card > li + li {
     order: 1;
     flex: 1 0 100%;
     margin: 0;
+  }
+}
+
+/* --- Belge paneli --------------------------------------------------------------- */
+
+/* Bulgu kutusu ve metindeki yeri, önem derecesine göre aynı renkle boyanır. */
+.findings button,
+.paper mark {
+  &.high {
+    --tone: var(--color-severity-high);
+  }
+
+  &.medium {
+    --tone: var(--color-severity-medium);
+  }
+
+  &.low {
+    --tone: var(--color-severity-low);
+  }
+
+  &.info {
+    --tone: var(--color-severity-info);
+  }
+}
+
+.findings {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-list.findings li {
+  border: 0;
+}
+
+.card-list.findings button {
+  width: 100%;
+  margin: 0;
+  border-left: 4px solid rgb(from var(--tone) r g b);
+  border-radius: var(--radius);
+  background: var(--tone);
+}
+
+.card-list.findings button:hover {
+  box-shadow: inset 0 0 0 1px var(--color-text);
+}
+
+/* Boyalı zeminde soluk ve kırmızı yazı yeterince okunmaz. */
+.findings button :is(.severity, .muted, svg) {
+  color: var(--color-text);
+}
+
+.paper mark:is(.high, .medium, .low, .info) {
+  border-bottom-color: rgb(from var(--tone) r g b);
+  background: var(--tone);
+}
+
+/* Seçilen yer rengini korur, çerçeveyle ayrılır. */
+.paper mark:is(.high, .medium, .low, .info).selected {
+  outline: 2px solid var(--color-text);
+}
+
+.findings button > span > small {
+  display: block;
+  margin-top: 0.2rem;
+}
+
+.evidence blockquote,
+.report blockquote {
+  margin: var(--space-1) 0;
+  padding-left: var(--space-1);
+  border-left: 3px solid var(--color-marker);
+}
+
+.evidence .card + .actions {
+  margin-top: var(--space-2);
+}
+
+.undecided {
+  margin: var(--space-2) 0;
+}
+
+.undecided summary {
+  cursor: pointer;
+}
+
+.undecided ul {
+  padding-left: 1.2rem;
+}
+
+.undecided li {
+  margin-bottom: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+/* --- Denetim raporu -------------------------------------------------------------- */
+
+.report {
+  max-width: 54rem;
+  overflow-wrap: anywhere;
+}
+
+.report header {
+  margin-top: var(--space-3);
+}
+
+.report-title {
+  font-size: 1.25rem;
+}
+
+.report section {
+  margin-top: var(--space-3);
+}
+
+.report table {
+  width: 100%;
+  margin: var(--space-2) 0;
+  border-collapse: collapse;
+  /* Sütun, en uzun kelimesinden dar olmaz; "Önemli" ortadan bölünmez. */
+  overflow-wrap: break-word;
+}
+
+.report caption {
+  margin-bottom: 0.25rem;
+  color: var(--color-muted);
+  text-align: left;
+}
+
+.report th,
+.report td {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.report tbody th {
+  font-weight: 500;
+}
+
+.report-findings {
+  padding-left: 2.4rem;
+}
+
+.report-findings > li {
+  margin-bottom: var(--space-3);
+}
+
+.report-findings h3 {
+  margin: 0 0 var(--space-1);
+  font-size: 1.05rem;
+}
+
+.report dl,
+.report dd,
+.report dd > p {
+  margin: 0;
+}
+
+.report dt {
+  margin-top: 0.4rem;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+/* Kâğıtta tema ne olursa olsun koyu yazı, beyaz zemin */
+@media print {
+  @page {
+    margin: 18mm;
+  }
+
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    --color-background: #fff;
+    --color-text: #000;
+    --color-muted: #444;
+    --color-border: #999;
+    --color-link: #000;
+    --color-marker: #999;
+    --color-danger: #a02c1a;
+    --color-danger-soft: #f7ddd4;
+    --color-chip: #eee;
+  }
+
+  html,
+  body,
+  .layout,
+  .page.report {
+    background: #fff !important;
+  }
+
+  body {
+    font-size: 10.5pt;
+  }
+
+  .sidebar,
+  .no-print {
+    display: none;
+  }
+
+  .layout {
+    display: block;
+  }
+
+  .page.report {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Kâğıtta bağlantıya basılamaz, adresi yazılır. */
+  .report a[href^="http"]::after {
+    content: " (" attr(href) ")";
+  }
+
+  .report h2,
+  .report h3,
+  .report dt,
+  .report caption {
+    break-after: avoid;
+  }
+
+  .report tr,
+  .report dl > div {
+    break-inside: avoid;
   }
 }

@@ -11,6 +11,7 @@ import { Home } from "./components/Home";
 import { InstitutionEditor, InstitutionList } from "./components/Institutions";
 import { Library } from "./components/Library";
 import { Literature } from "./components/Literature";
+import { Report } from "./components/Report";
 import { Review } from "./components/Review";
 
 type LoadState =
@@ -27,6 +28,7 @@ type Route =
   | { page: "literature" }
   | { page: "document"; id: number; tab?: "institution" | "claims" }
   | { page: "comparison"; id: number }
+  | { page: "report"; id: number }
   /** `documentId`: buraya gelinen belge */
   | { page: "institutions"; documentId: number | null }
   /** `aiRule`: yapay zekâ kuralı formu açık gelir */
@@ -34,10 +36,11 @@ type Route =
 
 function routeFromHash(): Route {
   const { hash } = window.location;
-  const document = hash.match(/^#\/belge\/(\d+)(?:\/(kurum|karsilastir|iddialar))?$/);
+  const document = hash.match(/^#\/belge\/(\d+)(?:\/(kurum|karsilastir|iddialar|rapor))?$/);
   if (document) {
     const id = Number(document[1]);
     if (document[2] === "karsilastir") return { page: "comparison", id };
+    if (document[2] === "rapor") return { page: "report", id };
     const tab = { kurum: "institution", iddialar: "claims" } as const;
     return { page: "document", id, tab: tab[document[2] as keyof typeof tab] };
   }
@@ -122,6 +125,8 @@ export function App({ retryDelays = RETRY_DELAYS }: { retryDelays?: number[] }) 
       return <Review key={route.id} id={route.id} appName={appName} initialTab={route.tab} />;
     case "comparison":
       return <Comparison key={route.id} id={route.id} appName={appName} />;
+    case "report":
+      return <Report key={route.id} id={route.id} appName={appName} />;
     case "literature":
       return <Literature appName={appName} />;
     case "institutions":

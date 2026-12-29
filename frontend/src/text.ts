@@ -1,4 +1,4 @@
-import type { TextRange } from "./api/client";
+import type { Section, TextRange } from "./api/client";
 
 export const ROLE_LABELS: Record<string, string> = {
   front_matter: "Başlık ve kapak",
@@ -17,6 +17,10 @@ export const ROLE_LABELS: Record<string, string> = {
   references: "Kaynakça",
   appendix: "Ekler",
 };
+
+/** Verilen yerin bulunduğu bölümün başlığı */
+export const sectionAt = (sections: Section[], start: number) =>
+  sections.findLast((item) => item.start <= start)?.heading ?? null;
 
 /**
  * Sunucu konumları Unicode karakteriyle, JavaScript ise UTF-16 birimiyle sayar. Emoji veya

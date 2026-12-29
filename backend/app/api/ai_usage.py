@@ -13,7 +13,9 @@ from ..analyzers.ai_usage import (
     SectionUsage,
     measure_usage,
 )
+from ..analyzers.rules import RuleContext
 from ..analyzers.service import rule_context
+from ..models import Document
 from .documents import DbSession, TextRange, get_document
 
 router = APIRouter(prefix="/documents/{document_id}", tags=["YZ kullanım analizi"])
@@ -53,8 +55,12 @@ class UsageView(BaseModel):
 @router.get("/ai-usage")
 def read_usage(document_id: int, session: DbSession) -> UsageView:
     document = get_document(session, document_id)
+    return usage_view(document, rule_context(session, document))
+
+
+def usage_view(document: Document, context: RuleContext) -> UsageView:
     supported = document.language in (None, "tr")
-    found = measure_usage(rule_context(session, document)) if supported else []
+    found = measure_usage(context) if supported else []
     return UsageView(
         supported=supported, min_words=MIN_WORDS, sections=[_view(item) for item in found]
     )

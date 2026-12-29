@@ -16,7 +16,7 @@ import {
   startVerification,
   type Conversion,
   type DocumentDetail,
-  type Finding,
+  type OverviewFinding,
   type RuleResult,
   type Section,
   type TextRange,
@@ -25,9 +25,7 @@ import {
 import { makeSlicer, ROLE_LABELS } from "../text";
 import { AiPanel, isSameFocus, useAiTasks, type AiFocus } from "./AiPanel";
 import {
-  byImportance,
   findingKey,
-  FindingList,
   FindingPanel,
   isRuleFinding,
   SEVERITY_LABELS,
@@ -46,7 +44,15 @@ import {
   LineEditor,
   TitleEditor,
 } from "./EditPanels";
+import { GeneralAuditDialog } from "./GeneralAudit";
 import { InstitutionPanel, isAiRule, useRuleReport, type RuleFocus } from "./InstitutionPanel";
+import {
+  applyFilter,
+  NO_FILTER,
+  OverviewPanel,
+  useOverview,
+  type FindingFilter,
+} from "./OverviewPanel";
 import { PanelTabs, type PanelTab } from "./PanelTabs";
 import { Sidebar } from "./Sidebar";
 import { UsagePanel, useUsage } from "./UsagePanel";
@@ -63,7 +69,8 @@ interface Notice {
 /** Sağ panelde o an yapılan iş. `find`: aranan bölümün türü. */
 type Mode =
   | { kind: "view" }
-  | { kind: "finding"; key: string }
+  /** `place`: kural birden çok yerde bozulduysa bakılan yer */
+  | { kind: "finding"; key: string; place: number }
   | { kind: "edit" }
   | { kind: "find"; role: string }
   | { kind: "heading"; start: number }
@@ -84,6 +91,9 @@ export function Review({
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<Mode>({ kind: "view" });
   const [tab, setTab] = useState(initialTab);
+  const [filter, setFilter] = useState<FindingFilter>(NO_FILTER);
+  /** Eksik denetimlerin onay penceresi açık */
+  const [running, setRunning] = useState(false);
   const [ruleFocus, setRuleFocus] = useState<RuleFocus | null>(null);
   const [aiFocus, setAiFocus] = useState<AiFocus | null>(null);
   /** Metinde bakılan iddia */
@@ -186,6 +196,7 @@ export function Review({
   const ai = useAiTasks(detail, tab === "ai");
   const claims = useClaims(detail, tab === "claims");
   const usage = useUsage(detail, tab === "usage");
+  const { overview, error: overviewError, reload } = useOverview(detail, tab === "findings");
 
   const slice = useMemo(() => makeSlicer(detail?.text ?? ""), [detail?.text]);
 
@@ -209,18 +220,16 @@ export function Review({
   }
 
   const ruleFindings = detail.audit.findings.filter(isRuleFinding);
-  const audit = {
-    ...detail.audit,
-    findings: detail.audit.findings.filter((item) => !isRuleFinding(item)),
-  };
+  const { audit } = detail;
+  // Süzgeç hem listeyi hem metindeki işaretleri hem de "Sonraki bulgu" sırasını belirler.
+  const findings = applyFilter(overview?.findings ?? [], filter);
   const selected =
     mode.kind === "finding"
-      ? audit.findings.find((item) => findingKey(item) === mode.key)
+      ? findings.find((item) => findingKey(item) === mode.key)
       : undefined;
   // Yeniden denetimde kaybolan bulgu listeye döndürür.
   const viewing = mode.kind === "view" || (mode.kind === "finding" && !selected);
   const editing = !viewing && mode.kind !== "finding";
-  const ordered = byImportance(audit.findings);
   const isTitle = (range: TextRange) => range.start === detail.title_range?.start;
 
   /** Başlıkla aynı satırda başlayan paragraf ayrıca başlık olamaz. */
@@ -270,14 +279,15 @@ export function Review({
     document.getElementById(`bolum-${item.start}`)?.scrollIntoView();
   }
 
-  function showFinding(finding: Finding) {
+  function showFinding(finding: OverviewFinding, place = 0) {
     setTab("findings");
-    open({ kind: "finding", key: findingKey(finding) });
+    open({ kind: "finding", key: findingKey(finding), place });
   }
 
-  function openFinding(finding: Finding) {
-    showFinding(finding);
-    if (finding.start !== null) scrollToMark(finding.start);
+  function openFinding(finding: OverviewFinding, place = 0) {
+    showFinding(finding, place);
+    const start = finding.evidence.places?.[place]?.[0] ?? finding.start;
+    if (start !== null) scrollToMark(start);
   }
 
   /** Görünüm özgüne dönüyorsa hedef ancak yeniden çizilince oluşur. */
@@ -351,7 +361,7 @@ export function Review({
             <p
               key={item.start}
               data-start={item.start}
-              className={source?.className}
+              className={source?.className ?? (item.converted ? "converted" : "not-converted")}
               title={source?.title}
             >
               <ConvertedEntry item={item} />
@@ -393,14 +403,35 @@ export function Review({
     return [...chosen, ...others].sort((a, b) => a.start - b.start);
   }
 
-  const findingMarks = () =>
-    audit.findings.map((finding) => ({
-      start: finding.start ?? 0,
-      end: finding.end ?? 0,
-      selected: selected?.start === finding.start,
-      title: `${SEVERITY_LABELS[finding.severity]}: ${finding.message}`,
-      onSelect: () => showFinding(finding),
-    }));
+  /** Bulguların yerleri. Çakışan yerlerde seçilen, yoksa daha önemli olan işaretlenir. */
+  const findingMarks = () => {
+    const current = selected && findingKey(selected);
+    const chosen = findings.filter((item) => findingKey(item) === current);
+    const others = findings.filter(
+      // Paragraf biçimi bütün metni boyardı; yalnızca seçilince işaretlenir.
+      (item) => findingKey(item) !== current && item.code !== "rule_paragraph_format",
+    );
+    const marks: Mark[] = [];
+    for (const finding of [...chosen, ...others]) {
+      const active = finding === selected;
+      const { start, end } = finding;
+      const places = finding.evidence.places ?? (start !== null && end !== null ? [[start, end]] : []);
+      places.forEach(([from, to], index) => {
+        const mark = {
+          start: from!,
+          end: to!,
+          selected: active && mode.kind === "finding" && mode.place === index,
+          severity: finding.severity,
+          title: `${SEVERITY_LABELS[finding.severity]}: ${finding.message}`,
+          onSelect: () => showFinding(finding, index),
+        };
+        if (!marks.some((other) => other.start < mark.end && other.end > mark.start)) {
+          marks.push(mark);
+        }
+      });
+    }
+    return marks.sort((a, b) => a.start - b.start);
+  };
 
   function chooseAi(focus: AiFocus) {
     setRuleFocus(null);
@@ -474,6 +505,8 @@ export function Review({
   interface Mark extends TextRange {
     selected: boolean;
     className?: string;
+    /** Bulgunun önem derecesi; zemin rengini belirler */
+    severity?: OverviewFinding["severity"];
     title: string;
     onSelect: () => void;
   }
@@ -508,7 +541,13 @@ export function Review({
         <mark
           key={start}
           data-start={mark.start}
-          className={mark.className ?? (mark.selected ? "selected" : undefined)}
+          className={
+            mark.className ??
+            ([mark.severity, mark.selected && "selected"]
+              .filter(Boolean)
+              .join(" ") ||
+              undefined)
+          }
           role="button"
           tabIndex={0}
           aria-pressed={mark.className ? undefined : mark.selected}
@@ -733,7 +772,11 @@ export function Review({
     <div className="layout">
       <Sidebar appName={appName} />
       <main className="review">
-        <article className="paper" lang={detail.language ?? undefined}>
+        {/* Dönüşüm renkleri yalnızca Stil sekmesinde: Kaynaklar'da yeşil ve kırmızı başka şey anlatır. */}
+        <article
+          className={tab === "style" ? "paper show-conversion" : "paper"}
+          lang={detail.language ?? undefined}
+        >
           {converted && textView !== "original" ? (
             <div className="view-bar" lang="tr">
               <span>
@@ -798,7 +841,7 @@ export function Review({
           {!editing && (
             <PanelTabs
               value={tab}
-              findingCount={audit.findings.length}
+              findingCount={(overview ?? audit).findings.length}
               ruleCount={ruleFindings.length}
               documentNeedsAttention={!detail.title_found || detail.warnings.length > 0}
               onChange={openTab}
@@ -890,19 +933,29 @@ export function Review({
                 <FindingPanel
                   finding={selected}
                   reference={audit.references.find((item) => item.start === selected.start)}
-                  position={ordered.indexOf(selected) + 1}
-                  total={ordered.length}
+                  position={findings.indexOf(selected) + 1}
+                  total={findings.length}
+                  place={mode.kind === "finding" ? mode.place : 0}
+                  onPlace={(index) => openFinding(selected, index)}
+                  onTab={openTab}
                   onBack={() => open({ kind: "view" })}
                   onEditHeading={() => open({ kind: "edit" })}
                   onNext={() =>
-                    openFinding(ordered[(ordered.indexOf(selected) + 1) % ordered.length]!)
+                    openFinding(findings[(findings.indexOf(selected) + 1) % findings.length]!)
                   }
                 />
               )}
               {viewing && tab === "findings" && (
-                <FindingList
-                  audit={audit}
-                  onSelect={openFinding}
+                <OverviewPanel
+                  document={detail}
+                  overview={overview}
+                  error={overviewError}
+                  filter={filter}
+                  textOf={slice}
+                  onFilter={setFilter}
+                  onSelect={(finding) => openFinding(finding)}
+                  onRun={() => setRunning(true)}
+                  onTab={openTab}
                   onFindBibliography={() => open({ kind: "find", role: "references" })}
                 />
               )}
@@ -979,7 +1032,6 @@ export function Review({
                   ruleFocus={ruleFocus}
                   onRuleFocus={showPlace}
                   onDocument={setDetail}
-                  onAudit={(audit) => setDetail((old) => old && { ...old, audit })}
                 />
               )}
               {viewing && tab === "usage" && (
@@ -1016,6 +1068,20 @@ export function Review({
                 />
               )}
             </div>
+          )}
+          {running && (
+            <GeneralAuditDialog
+              document={detail}
+              onAnswer={ai.replace}
+              onDocument={setDetail}
+              onAudit={(audit) => setDetail((old) => old && { ...old, audit })}
+              onDone={() => setNotice({ text: "Eksik denetimler çalıştırıldı." })}
+              onClose={() => {
+                setRunning(false);
+                // Yarıda kesilse de alınan yanıtlar görünsün.
+                reload();
+              }}
+            />
           )}
         </aside>
       </main>

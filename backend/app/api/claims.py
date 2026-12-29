@@ -113,7 +113,7 @@ class _Claims:
 @router.get("")
 def read_claims(document_id: int, session: DbSession) -> ClaimsView:
     """Alınmış sonuçlar. Hiçbir şey göndermez."""
-    return _view(_load(session, document_id))
+    return claims_view(_load(session, document_id))
 
 
 @router.post("/abstracts")
@@ -130,7 +130,7 @@ def read_abstracts(document_id: int, request: Request, session: DbSession) -> Cl
         if reference := session.get(Reference, key):
             reference.source_abstract = abstract
     session.commit()
-    return _view(_load(session, document_id))
+    return claims_view(_load(session, document_id))
 
 
 @router.get("/requests")
@@ -175,7 +175,7 @@ def send_claims(
         message, system, answer_type = task_message(text), UNCITED_SYSTEM, UncitedAnswer
         check_approval(approval, _mark("uncited", text))
     if all(mark in claims.context.ai_answers for mark in approval.marks):
-        return _view(claims)
+        return claims_view(claims)
 
     client = request.app.state.make_ai_client()
     # Yanıt beklenirken veritabanı kilitli kalmasın.
@@ -196,12 +196,15 @@ def send_claims(
     get_document(session, document_id)
     _store(session, document_id, client.model, found)
     session.commit()
-    return _view(_load(session, document_id))
+    return claims_view(_load(session, document_id))
 
 
 def _load(session: Session, document_id: int) -> _Claims:
     document = get_document(session, document_id)
-    context = rule_context(session, document)
+    return load_claims(document, rule_context(session, document))
+
+
+def load_claims(document: Document, context: RuleContext) -> _Claims:
     return _Claims(document, context, find_pairs(context, document.citations), find_chunks(context))
 
 
@@ -234,7 +237,7 @@ def _store(session: Session, document_id: int, model: str, answers: dict[str, di
     )
 
 
-def _view(claims: _Claims) -> ClaimsView:
+def claims_view(claims: _Claims) -> ClaimsView:
     context = claims.context
     uncited = {}
     searched = 0

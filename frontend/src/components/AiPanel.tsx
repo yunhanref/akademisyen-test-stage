@@ -10,12 +10,10 @@ import {
   type AiTask,
   type AiTaskItem,
   type AiTaskKey,
-  type Audit,
   type DocumentDetail,
   type RuleReport,
 } from "../api/client";
 import { AiDialog } from "./AiDialog";
-import { GeneralAuditDialog } from "./GeneralAudit";
 import { isAiRule, RuleList, type RuleFocus } from "./InstitutionPanel";
 
 const NAMES: Record<AiTaskKey, { title: string; missing: string }> = {
@@ -80,7 +78,6 @@ export function AiPanel({
   onAnswer,
   onRuleFocus,
   onDocument,
-  onAudit,
 }: {
   document: DocumentDetail;
   tasks: AiTask[] | null;
@@ -94,12 +91,9 @@ export function AiPanel({
   ruleFocus: RuleFocus | null;
   onRuleFocus: (focus: RuleFocus) => void;
   onDocument: (document: DocumentDetail) => void;
-  onAudit: (audit: Audit) => void;
 }) {
   const [asking, setAsking] = useState<{ key: AiTaskKey; section: number } | null>(null);
   const [askingRule, setAskingRule] = useState<number | null>(null);
-  /** Genel denetim: pencere açık veya az önce bitti */
-  const [general, setGeneral] = useState<"open" | "done" | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const rules = report?.results.filter(isAiRule) ?? [];
   const { id, profile_id: profileId } = document;
@@ -114,24 +108,10 @@ export function AiPanel({
   return (
     <div ref={list}>
       <h2 tabIndex={-1}>Yapay zekâ ile incele</h2>
-      <p>Siz onaylamadan hiçbir metin gönderilmez.</p>
-      <section className="card">
-        <h3>Genel denetim</h3>
-        <p className="small">
-          Aşağıdaki soruları, kurumunuzun yapay zekâ kurallarını ve künye doğrulamayı tek onayla
-          çalıştırır.
-        </p>
-        <button type="button" className="button primary" onClick={() => setGeneral("open")}>
-          Genel denetimi başlat
-        </button>
-        <div role="status">
-          {general === "done" && (
-            <p className="small">
-              Sorular yanıtlandı, sonuçlar aşağıda. Künye sonuçları Kaynaklar sekmesindedir.
-            </p>
-          )}
-        </div>
-      </section>
+      <p>
+        Siz onaylamadan hiçbir metin gönderilmez. Bütün soruları tek onayla sormak için Bulgular
+        sekmesindeki “Eksik denetimleri çalıştır” düğmesini kullanın.
+      </p>
       {error && (
         <p className="notice error" role="alert">
           {error}
@@ -188,16 +168,6 @@ export function AiPanel({
             {rules.length ? "Yeni kural yaz" : "Kural yaz"}
           </a>
         </>
-      )}
-      {general === "open" && (
-        <GeneralAuditDialog
-          document={document}
-          onAnswer={onAnswer}
-          onDocument={onDocument}
-          onAudit={onAudit}
-          onDone={() => setGeneral("done")}
-          onClose={() => setGeneral((old) => (old === "open" ? null : old))}
-        />
       )}
       {asking && (
         <AiDialog

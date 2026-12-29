@@ -266,12 +266,7 @@ def preview_general(document_id: int, request: Request, session: DbSession) -> G
     context = rule_context(session, document)
     items = []
     for key, task in TASKS.items():
-        covered: set[tuple[int, int]] = set()
-        for source in _sources(context, key):
-            # Alt bölümler üst bölümle birlikte gider; aynı metin iki kez gönderilmez.
-            if covered.issuperset(source.ranges) or len(source.text) > MAX_CHARACTERS:
-                continue
-            covered.update(source.ranges)
+        for source in _general_sources(context, key)[0]:
             mark = _task_fingerprint(key, source.text)
             if mark not in context.ai_answers:
                 items.append(
@@ -305,6 +300,48 @@ def preview_general(document_id: int, request: Request, session: DbSession) -> G
             )
     client = request.app.state.make_ai_client()
     return GeneralPreview(configured=client.configured, items=items)
+
+
+def _general_sources(context: RuleContext, key: str) -> tuple[list[_Source], list[_Source]]:
+    """Genel denetimde sorulacak metinler ve tek isteğe sığmadığı için sorulamayanlar."""
+    wanted: list[_Source] = []
+    too_long: list[_Source] = []
+    covered: set[tuple[int, int]] = set()
+    for source in _sources(context, key):
+        # Alt bölümler üst bölümle birlikte gider; aynı metin iki kez gönderilmez.
+        if covered.issuperset(source.ranges):
+            continue
+        if len(source.text) > MAX_CHARACTERS:
+            too_long.append(source)
+        else:
+            covered.update(source.ranges)
+            wanted.append(source)
+    # Uzun bölümün bütün alt bölümleri ayrı ayrı sorulabiliyorsa eksik kalan metin yoktur.
+    return wanted, [source for source in too_long if not covered.issuperset(source.ranges)]
+
+
+@dataclass
+class TaskSummary:
+    """Hazır soruların durumu ve alınmış yanıtlar"""
+
+    total: int
+    done: int
+    too_long: list[str]
+    # Soru, bölümün adı ve yanıttaki öğe
+    items: list[tuple[str, str, TaskItemView]]
+
+
+def task_summary(context: RuleContext) -> TaskSummary:
+    summary = TaskSummary(0, 0, [], [])
+    for key in TASKS:
+        wanted, too_long = _general_sources(context, key)
+        marks = [_task_fingerprint(key, source.text) for source in wanted]
+        summary.total += len(marks)
+        summary.done += sum(mark in context.ai_answers for mark in marks)
+        summary.too_long += [source.label for source in too_long]
+        for option in _task_view(context, key).options:
+            summary.items += [(key, option.label, item) for item in option.items or []]
+    return summary
 
 
 # --- Ortak ----------------------------------------------------------------------------------

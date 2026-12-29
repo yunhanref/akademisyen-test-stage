@@ -124,25 +124,7 @@ def refresh_rules(session: Session, document: Document) -> None:
     profile = session.get(InstitutionProfile, document.profile_id) if document.profile_id else None
     if profile is None:
         return
-    findings = [
-        Finding(
-            code=f"rule_{rule.rule_type}",
-            severity=rule.severity,
-            method=rule_method(rule),
-            message=outcome.message,
-            evidence={
-                "profile": profile.name,
-                "rule": description,
-                "clause": rule.source_clause,
-                "details": outcome.details,
-                "places": outcome.places,
-            },
-            start=outcome.places[0][0] if outcome.places else None,
-            end=outcome.places[0][1] if outcome.places else None,
-        )
-        for rule, description, outcome in check_rules(rule_context(session, document), profile)
-        if outcome.status == RuleStatus.FAILED
-    ]
+    findings = rule_findings(profile, check_rules(rule_context(session, document), profile))
     session.add(
         AnalysisRun(
             document_id=document.id,
@@ -153,6 +135,32 @@ def refresh_rules(session: Session, document: Document) -> None:
         )
     )
     session.flush()
+
+
+def rule_findings(
+    profile: InstitutionProfile, results: list[tuple[Rule, str, Outcome]]
+) -> list[Finding]:
+    """Uyulmayan kuralların bulguları. Önem derecesi kurumun kuralında yazandır."""
+    return [
+        Finding(
+            code=f"rule_{rule.rule_type}",
+            severity=rule.severity,
+            method=rule_method(rule),
+            message=outcome.message,
+            evidence={
+                "profile": profile.name,
+                "rule_id": rule.id,
+                "rule": description,
+                "clause": rule.source_clause,
+                "details": outcome.details,
+                "places": outcome.places,
+            },
+            start=outcome.places[0][0] if outcome.places else None,
+            end=outcome.places[0][1] if outcome.places else None,
+        )
+        for rule, description, outcome in results
+        if outcome.status == RuleStatus.FAILED
+    ]
 
 
 def forget_rule_results(session: Session, profile_id: int) -> None:

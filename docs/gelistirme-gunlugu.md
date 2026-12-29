@@ -162,3 +162,37 @@ Veri modelinin merkezinde `Document` var. Bölümler, atıflar ve bulgular metin
 - Tarayıcıda, bir bölümü Gemini'nin, bir bölümü insanın yazdığı deneme belgesi açıldı: ilki orta, ikincisi düşük çıktı. Kısa bölüme düzey verilmedi.
 - Bu metinler sınırlar belirlenirken de kullanıldı; deneme ekranın çalıştığını gösterir, doğruluğu kanıtlamaz.
 - Sınırların belirlendiği makaleler telifli olabileceği için depoya eklenmedi.
+
+## Aşama 6: Belge paneli ve rapor (29 Aralık 2026)
+
+### Nasıl çalışıyor?
+
+1. "Bulgular" sekmesi altı denetimin sonucunu toplar: başlık düzeni, kaynakça ve atıf, künye doğrulama, kurum kuralları, yapay zekâ incelemesi, iddialar. Her denetimin durumu ve bulgu sayısı görünür.
+2. Liste denetime ve önem derecesine göre süzülür. Süzgeç, metindeki işaretleri ve "Sonraki bulgu" sırasını da belirler.
+3. "Eksik denetimleri çalıştır", yapılmamış denetimleri tek onayla başlatır. Paneli açmak dışarı hiçbir şey göndermez.
+4. Rapor ayrı sayfadadır; tarayıcının yazdırma penceresinden kâğıda veya PDF'e aktarılır. Bulgular, dayanakları, öneriler, karar verilemeyenler, yöntem ve sınırlılıklar yazılır. Tamamlanmayan denetim varsa raporun eksik olduğu söylenir.
+
+### Önem dereceleri
+
+- Kurum kuralı, kullanıcının seçtiği dereceyle gösterilir.
+- Kaynağıyla çelişiyor görünen iddia orta; kısmen desteklenen ve atıfsız iddia düşük sayılır.
+- Akademik dil notları düşük, öteki yapay zekâ incelemeleri orta sayılır. Yapay zekâ yorumu hiçbir zaman "önemli" olmaz.
+- Karar verilemeyen sonuç ve yazım biçimi tahmini bulgu sayılmaz, ayrı gösterilir. Toplam puan verilmez.
+
+### Karşılaşılan sorunlar ve çözümleri
+
+| Sorun | Neden | Çözüm |
+|---|---|---|
+| Aynı yerde birkaç bulgu olunca işaretler çakışıyor | Atıf, onu içeren cümle ve paragraf ayrı ayrı bulgu olabiliyor | Seçilen bulgu, seçilen yoksa daha önemli olan işaretleniyor |
+| Bulgular yeterince dikkat çekmiyordu (kullanıcı geri bildirimi) | Bütün kutular ve işaretler aynı renkteydi | Kutu ve metindeki yeri önem derecesinin rengiyle boyanıyor: kırmızı, turuncu, sarı, mavi. Derece yazıyla da belirtiliyor |
+| Paragraf biçimi kuralı bütün metni boyuyordu | Kural bütün paragrafı kapsıyor | Yalnızca o bulgu seçilince işaretleniyor |
+| İddiaları tek onaya eklemek zordu | Gidecek metin, kaynakların özetleri alınmadan belli olmuyor | Pencerede ayrı "Özetleri al" düğmesi var; onay, gidecek metin görüldükten sonra veriliyor |
+| Tablette panel metnin sağını örtüyordu | Kaynakçadaki uzun bağlantı metin sütununu genişletiyordu | Uzun bağlantılar artık satıra bölünüyor |
+| Raporda açık modun kâğıt dokusu da basılıyordu ve dosyayı büyütüyordu | Tarayıcı arka plan resmini PDF'e ekliyor | Baskıda her zaman beyaz zemin ve siyah yazı kullanılıyor |
+
+### Deneme ve sınırlar
+
+- Akış, kendi yazdığımız kısa bir belgeyle denendi. Yapay zekâ yanıtları sahteydi; yayın özetleri ve künyeler gerçek kaynaklardan alındı. Gerçek Gemini ve gerçek bir çalışmayla baştan sona deneme henüz yapılmadı.
+- Bir soru yanıtsız kalınca pencere bunu söyledi ve yalnızca kalan soruyu yeniden sordu.
+- Rapor iki temada da PDF'e basıldı, aynı çıktı alındı.
+- Rapor kaydedilmez, her açılışta o anki sonuçlardan hazırlanır.
